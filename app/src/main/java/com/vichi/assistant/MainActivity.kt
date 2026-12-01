@@ -5,13 +5,12 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
+import android.os.*
 import android.provider.MediaStore
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
+import android.speech.*
+import android.util.Base64
 import android.webkit.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
@@ -20,29 +19,44 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        @Volatile var activeInstance: MainActivity? = null
+    }
 
     lateinit var webView: WebView
     private lateinit var bridge: VichiBridge
     private var speechRecognizer: SpeechRecognizer? = null
     private var deleteCallback: ((Boolean, String) -> Unit)? = null
+    var pendingWakeCmd: String? = null
 
-    private val permLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+
+    private val visionLauncher = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
+        if (bmp == null) {
+            evalJs("window.__onCameraVisionResult && window.__onCameraVisionResult('');")
+            return@registerForActivityResult
+        }
+        val baos = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 88, baos)
+        val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+        evalJs("window.__onCameraVisionResult && window.__onCameraVisionResult(${JSONObject.quote(b64)});")
+    }
 
     private val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
             val ok = res.resultCode == Activity.RESULT_OK
-            deleteCallback?.invoke(ok, if (ok) "Deleted successfully." else "Delete cancelled by user.")
+            deleteCallback?.invoke(ok, if (ok) "Deleted successfully." else "Delete cancelled.")
             deleteCallback = null
         }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
+        activeInstance = this
         webView = WebView(this)
         setContentView(webView)
 
@@ -62,14 +76,10 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(bridge, "VichiNative")
 
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(
-                view: WebView,
-                request: WebResourceRequest
-            ): WebResourceResponse? {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
         }
-
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread { request.grant(request.resources) }
@@ -77,15 +87,35 @@ class MainActivity : AppCompatActivity() {
         }
 
         requestCorePermissions()
+        if (intent?.getBooleanExtra("wake_triggered", false) == true) {
+            pendingWakeCmd = intent.getStringExtra("wake_cmd") ?: ""
+        }
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("wake_triggered", false)) {
+            handleWakeTrigger(intent.getStringExtra("wake_cmd") ?: "")
+        }
+    }
+
+    fun handleWakeTrigger(trailing: String) {
+        evalJs("window.__onWakeTriggered && window.__onWakeTriggered(${JSONObject.quote(trailing)});")
+    }
+
+    fun launchVisionCamera() {
+        runOnUiThread {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestCorePermissions()
+                return@runOnUiThread
+            }
+            visionLauncher.launch(null)
+        }
+    }
+
     private fun requestCorePermissions() {
-        val perms = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CAMERA,
-            Manifest.permission.CALL_PHONE
-        )
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA, Manifest.permission.CALL_PHONE)
         if (Build.VERSION.SDK_INT >= 33) {
             perms.add(Manifest.permission.READ_MEDIA_IMAGES)
             perms.add(Manifest.permission.READ_MEDIA_VIDEO)
@@ -93,17 +123,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        val needed = perms.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (needed.isNotEmpty()) {
-            permLauncher.launch(needed.toTypedArray())
-        }
+        val needed = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (needed.isNotEmpty()) permLauncher.launch(needed.toTypedArray())
     }
 
-    fun evalJs(js: String) {
-        runOnUiThread { webView.evaluateJavascript(js, null) }
-    }
+    fun evalJs(js: String) { runOnUiThread { webView.evaluateJavascript(js, null) } }
 
     fun startNativeVoice(lang: String) {
         runOnUiThread {
@@ -119,64 +143,47 @@ class MainActivity : AppCompatActivity() {
             speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
             speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('listening');")
-                }
+                override fun onReadyForSpeech(p: Bundle?) { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('listening');") }
                 override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');")
-                }
-                override fun onError(error: Int) {
-                    evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Speech error code: $error');")
-                }
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');") }
+                override fun onError(e: Int) { evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Speech error: $e');") }
                 override fun onResults(results: Bundle?) {
-                    val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val text = list?.firstOrNull() ?: ""
-                    val safe = JSONObject.quote(text)
-                    evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult($safe);")
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                    evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(${JSONObject.quote(text)});")
                 }
-                override fun onPartialResults(partialResults: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
+                override fun onPartialResults(p: Bundle?) {}
+                override fun onEvent(t: Int, p: Bundle?) {}
             })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang.isBlank()) "en-IN" else lang)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.ifBlank { "en-IN" })
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
-            speechRecognizer?.startListening(intent)
+            speechRecognizer?.startListening(i)
         }
     }
 
-    fun stopNativeVoice() {
-        runOnUiThread {
-            speechRecognizer?.stopListening()
-            evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('idle');")
-        }
-    }
+    fun stopNativeVoice() { runOnUiThread { speechRecognizer?.stopListening() } }
 
     fun requestDeleteUris(uris: List<Uri>, onResult: (Boolean, String) -> Unit) {
-        if (uris.isEmpty()) {
-            onResult(true, "Nothing to delete.")
-            return
-        }
+        if (uris.isEmpty()) { onResult(true, "Nothing to delete."); return }
         runOnUiThread {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 deleteCallback = onResult
                 val pi = MediaStore.createDeleteRequest(contentResolver, uris)
                 deleteLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
             } else {
-                var count = 0
-                for (u in uris) {
-                    try { count += contentResolver.delete(u, null, null) } catch (_: Exception) {}
-                }
-                onResult(count > 0, "Deleted $count duplicate files.")
+                var c = 0
+                for (u in uris) try { c += contentResolver.delete(u, null, null) } catch (_: Exception) {}
+                onResult(c > 0, "Deleted $c duplicate files.")
             }
         }
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         speechRecognizer?.destroy()
         bridge.shutdown()
         super.onDestroy()
