@@ -41,14 +41,17 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "4.2").toString()
 
-    @JavascriptInterface fun torch(state: String): String = try {
+    @JavascriptInterface fun torch(state: String): String {
+        return try {
         val cm = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val id = cm.cameraIdList.firstOrNull() ?: return err("No flash")
         cm.setTorchMode(id, state != "off")
         JSONObject().put("ok", true).toString()
     } catch (e: Exception) { err(e.message ?: "Torch error") }
+    }
 
-    @JavascriptInterface fun setVolume(level: Int, delta: Int): String = try {
+    @JavascriptInterface fun setVolume(level: Int, delta: Int): String {
+        return try {
         val am = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -60,8 +63,10 @@ class VichiBridge(private val activity: MainActivity) {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
         JSONObject().put("ok", true).put("volume", target).toString()
     } catch (e: Exception) { err(e.message ?: "Volume error") }
+    }
 
-    @JavascriptInterface fun setBrightness(level: Int): String = try {
+    @JavascriptInterface fun setBrightness(level: Int): String {
+        return try {
         if (!Settings.System.canWrite(activity)) {
             activity.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}")))
             return err("Modify system settings permission allow karein")
@@ -70,6 +75,7 @@ class VichiBridge(private val activity: MainActivity) {
         Settings.System.putInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, ((level.coerceIn(2, 100) / 100.0) * 255).toInt())
         JSONObject().put("ok", true).toString()
     } catch (e: Exception) { err(e.message ?: "Brightness error") }
+    }
 
     @JavascriptInterface fun getBattery(): String {
         val i = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -78,7 +84,8 @@ class VichiBridge(private val activity: MainActivity) {
         return JSONObject().put("ok", true).put("data", JSONObject().put("percentage", pct).put("status", st)).toString()
     }
 
-    @JavascriptInterface fun openApp(appOrPkg: String, name: String): String = try {
+    @JavascriptInterface fun openApp(appOrPkg: String, name: String): String {
+        return try {
         val intent: Intent? = when (appOrPkg.lowercase()) {
             "camera" -> Intent("android.media.action.IMAGE_CAPTURE")
             "settings" -> Intent(Settings.ACTION_SETTINGS)
@@ -92,18 +99,23 @@ class VichiBridge(private val activity: MainActivity) {
         activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         JSONObject().put("ok", true).toString()
     } catch (e: Exception) { err(e.message ?: "App launch failed") }
+    }
 
-    @JavascriptInterface fun openMap(query: String): String = try {
+    @JavascriptInterface fun openMap(query: String): String {
+        return try {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(query)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         activity.startActivity(i)
         JSONObject().put("ok", true).toString()
     } catch (e: Exception) { err(e.message ?: "Maps error") }
+    }
 
-    @JavascriptInterface fun playMediaQuery(query: String): String = try {
+    @JavascriptInterface fun playMediaQuery(query: String): String {
+        return try {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         activity.startActivity(i)
         JSONObject().put("ok", true).toString()
     } catch (e: Exception) { err(e.message ?: "Media error") }
+    }
 
     @JavascriptInterface fun callNumber(number: String): String {
         val clean = number.replace(Regex("[^+\\d*#]"), "")
