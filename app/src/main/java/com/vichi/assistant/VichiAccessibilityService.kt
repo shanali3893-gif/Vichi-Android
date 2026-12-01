@@ -96,5 +96,76 @@ class VichiAccessibilityService : AccessibilityService() {
         if (node == null) return null
         val d = node.contentDescription?.toString()?.lowercase() ?: ""
         val h = if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString()?.lowercase() ?: "" else ""
-        if (0
+        if (d.contains(q) || h.contains(q)) return node
+        for (i in 0 until node.childCount) {
+            val found = findNodeByDescOrHint(node.getChild(i), q)
+            if (found != null) return found
+        }
+        return null
+    }
 
+    fun clickAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val stroke = GestureDescription.StrokeDescription(path, 0, 60)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun typeText(text: String, targetHint: String?): Boolean {
+        val root = rootInActiveWindow ?: return false
+        var target: AccessibilityNodeInfo? = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (target == null || !target.isEditable) {
+            target = findEditable(root, targetHint?.lowercase()?.takeIf { it.isNotBlank() })
+        }
+        if (target == null) return false
+        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    private fun findEditable(node: AccessibilityNodeInfo?, hintQ: String?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isEditable) {
+            if (hintQ == null) return node
+            val h = if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString()?.lowercase() ?: "" else ""
+            val t = node.text?.toString()?.lowercase() ?: ""
+            if (h.contains(hintQ) || t.contains(hintQ)) return node
+        }
+        for (i in 0 until node.childCount) {
+            val f = findEditable(node.getChild(i), hintQ)
+            if (f != null) return f
+        }
+        return null
+    }
+
+    fun scroll(dir: String): Boolean {
+        val dm = resources.displayMetrics
+        val cx = dm.widthPixels / 2f
+        val cy = dm.heightPixels / 2f
+        val path = Path().apply {
+            when (dir.lowercase()) {
+                "up" -> { moveTo(cx, cy * 0.6f); lineTo(cx, cy * 1.4f) }
+                "left" -> { moveTo(cx * 1.6f, cy); lineTo(cx * 0.4f, cy) }
+                "right" -> { moveTo(cx * 0.4f, cy); lineTo(cx * 1.6f, cy) }
+                else -> { moveTo(cx, cy * 1.4f); lineTo(cx, cy * 0.6f) }
+            }
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 260))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    fun runGlobal(actionName: String): Boolean {
+        return when (actionName.lowercase()) {
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            "lock" -> if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) else false
+            else -> false
+        }
+    }
+}
