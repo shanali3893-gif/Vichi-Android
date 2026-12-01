@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">V.I.C.H.I</string>
+    <string name="a11y_label">V.I.C.H.I Phone Agent</string>
+    <string name="a11y_desc">Allows V.I.C.H.I to read screen elements, tap buttons, and type text on your voice command.</string>
+</resources>
