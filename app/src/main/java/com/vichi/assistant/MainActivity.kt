@@ -127,6 +127,11 @@ class MainActivity : AppCompatActivity() {
         if (needed.isNotEmpty()) permLauncher.launch(needed.toTypedArray())
     }
 
+    override fun onResume() {
+        super.onResume()
+        evalJs("window.__onAppResume && window.__onAppResume()")
+    }
+
     fun evalJs(js: String) { runOnUiThread { webView.evaluateJavascript(js, null) } }
 
     fun startNativeVoice(lang: String) {

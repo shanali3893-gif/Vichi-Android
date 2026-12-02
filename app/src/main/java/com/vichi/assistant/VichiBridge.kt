@@ -196,6 +196,60 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun isAccessibilityEnabled(): Boolean = VichiAccessibilityService.instance != null
     @JavascriptInterface fun openAccessibilitySettings() { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // ===== STEP1: permission status + settings openers =====
+    private fun vP(n: String): Boolean =
+        activity.checkSelfPermission("android.permission." + n) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface fun getAllPermissionStatuses(): String {
+        val a: android.content.Context = activity
+        val sdk = android.os.Build.VERSION.SDK_INT
+        val o = org.json.JSONObject()
+        o.put("RECORD_AUDIO", vP("RECORD_AUDIO"))
+        o.put("CAMERA", vP("CAMERA"))
+        o.put("CALL_PHONE", vP("CALL_PHONE"))
+        o.put("MEDIA", if (sdk >= 33) vP("READ_MEDIA_IMAGES") && vP("READ_MEDIA_VIDEO") else vP("READ_EXTERNAL_STORAGE"))
+        o.put("NOTIFICATIONS", if (sdk >= 33) vP("POST_NOTIFICATIONS") else true)
+        o.put("WRITE_SETTINGS", android.provider.Settings.System.canWrite(a))
+        o.put("OVERLAY", android.provider.Settings.canDrawOverlays(a))
+        val en = android.provider.Settings.Secure.getString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        o.put("ACCESSIBILITY", en.split(':').any { it.startsWith(a.packageName, true) && it.contains("VichiAccessibilityService", true) })
+        o.put("ALL_FILES", if (sdk >= 30) android.os.Environment.isExternalStorageManager() else true)
+        o.put("EXACT_ALARM", if (sdk >= 31) (a.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() else true)
+        return o.toString()
+    }
+
+    @JavascriptInterface fun openPermSetting(key: String) {
+        val act = activity as android.app.Activity
+        act.runOnUiThread {
+            try {
+                val sdk = android.os.Build.VERSION.SDK_INT
+                val pkg = android.net.Uri.parse("package:" + act.packageName)
+                val i: android.content.Intent? = when (key) {
+                    "OVERLAY" -> android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+                    "WRITE_SETTINGS" -> android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
+                    "ACCESSIBILITY" -> android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    "ALL_FILES" -> if (sdk >= 30) android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg) else null
+                    "EXACT_ALARM" -> if (sdk >= 31) android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
+                    "APPINFO" -> android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+                    else -> null
+                }
+                if (i != null) {
+                    act.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    val n: List<String> = when (key) {
+                        "RECORD_AUDIO" -> listOf("RECORD_AUDIO")
+                        "CAMERA" -> listOf("CAMERA")
+                        "CALL_PHONE" -> listOf("CALL_PHONE")
+                        "MEDIA" -> if (sdk >= 33) listOf("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO") else listOf("READ_EXTERNAL_STORAGE")
+                        "NOTIFICATIONS" -> if (sdk >= 33) listOf("POST_NOTIFICATIONS") else listOf()
+                        else -> listOf()
+                    }
+                    if (n.isNotEmpty()) act.requestPermissions(n.map { "android.permission." + it }.toTypedArray(), 77)
+                }
+            } catch (e: Exception) { }
+        }
+    }
+
     @JavascriptInterface fun openAppInfoSettings() { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     @JavascriptInterface fun a11yDumpScreen(): String = VichiAccessibilityService.instance?.dumpScreenTree() ?: err("Accessibility ON nahi hai")
     @JavascriptInterface fun a11yClickText(target: String): String = JSONObject().put("ok", VichiAccessibilityService.instance?.clickByText(target) ?: false).toString()
