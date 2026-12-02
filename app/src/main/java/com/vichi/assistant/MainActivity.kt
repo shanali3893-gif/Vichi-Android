@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
                 evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Google Speech service available nahi hai');")
                 return@runOnUiThread
             }
+            VichiWakeService.pauseForMic()
             speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
             speechRecognizer?.setRecognitionListener(object : RecognitionListener {
@@ -148,8 +149,8 @@ class MainActivity : AppCompatActivity() {
                 override fun onRmsChanged(v: Float) {}
                 override fun onBufferReceived(b: ByteArray?) {}
                 override fun onEndOfSpeech() { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');") }
-                override fun onError(e: Int) { evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Speech error: $e');") }
-                override fun onResults(results: Bundle?) {
+                override fun onError(e: Int) { VichiWakeService.resumeAfterMic(); evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Speech error: $e');") }
+                override fun onResults(results: Bundle?) { VichiWakeService.resumeAfterMic();
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
                     evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(${JSONObject.quote(text)});")
                 }
@@ -165,7 +166,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun stopNativeVoice() { runOnUiThread { speechRecognizer?.stopListening() } }
+    fun stopNativeVoice() { runOnUiThread { speechRecognizer?.stopListening(); VichiWakeService.resumeAfterMic() } }
 
     fun requestDeleteUris(uris: List<Uri>, onResult: (Boolean, String) -> Unit) {
         if (uris.isEmpty()) { onResult(true, "Nothing to delete."); return }
@@ -184,7 +185,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
-        speechRecognizer?.destroy()
+        VichiWakeService.pauseForMic()
+            speechRecognizer?.destroy()
         bridge.shutdown()
         super.onDestroy()
     }

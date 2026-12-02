@@ -14,6 +14,11 @@ class VichiWakeService : Service() {
 
     companion object {
         @Volatile var isRunning = false
+        if (activeSvc === this) activeSvc = null
+        @Volatile var pausedForDirectMic = false
+        @Volatile var activeSvc: VichiWakeService? = null
+        fun pauseForMic() { pausedForDirectMic = true; activeSvc?.handler?.post { activeSvc?.sr?.destroy(); activeSvc?.sr = null } }
+        fun resumeAfterMic() { pausedForDirectMic = false }
         const val ACTION_STOP = "com.vichi.WAKE_STOP"
         const val EXTRA_LANG = "lang"
     }
@@ -33,6 +38,7 @@ class VichiWakeService : Service() {
         lang = intent?.getStringExtra(EXTRA_LANG)?.takeIf { it.isNotBlank() } ?: "en-IN"
         startInForeground()
         if (!isRunning) {
+            activeSvc = this
             isRunning = true
             handler.postDelayed({ listenLoop() }, 300)
         }
@@ -66,6 +72,7 @@ class VichiWakeService : Service() {
 
     private fun listenLoop() {
         if (!isRunning || !SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (pausedForDirectMic) { handler.postDelayed({ listenLoop() }, 600); return }
         try {
             sr?.destroy()
             sr = SpeechRecognizer.createSpeechRecognizer(this)
@@ -113,6 +120,7 @@ class VichiWakeService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        if (activeSvc === this) activeSvc = null
         handler.removeCallbacksAndMessages(null)
         sr?.destroy()
         MainActivity.activeInstance?.evalJs("window.__onWakeState && window.__onWakeState(false);")
