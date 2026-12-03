@@ -142,7 +142,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun takeVisionPhoto() = activity.launchVisionCamera()
 
     @JavascriptInterface fun startWakeMode(lang: String): String {
-        ContextCompat.startForegroundService(activity, Intent(activity, VichiWakeService::class.java).putExtra(VichiWakeService.EXTRA_LANG, lang))
+        VichiWakeService.startSafe(activity, lang)
         return JSONObject().put("ok", true).toString()
     }
     @JavascriptInterface fun stopWakeMode(): String { activity.stopService(Intent(activity, VichiWakeService::class.java)); return JSONObject().put("ok", true).toString() }
@@ -196,6 +196,10 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun isAccessibilityEnabled(): Boolean = VichiAccessibilityService.instance != null
     @JavascriptInterface fun openAccessibilitySettings() { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    @JavascriptInterface fun isWakeRunning(): Boolean = VichiWakeService.isRunning
+    @JavascriptInterface fun setSttLang(l: String) { activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).edit().putString("stt_lang", l).apply() }
+    @JavascriptInterface fun getSttLang(): String = activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).getString("stt_lang", "") ?: ""
+
     // ===== STEP1: permission status + settings openers =====
     private fun vP(n: String): Boolean =
         activity.checkSelfPermission("android.permission." + n) == android.content.pm.PackageManager.PERMISSION_GRANTED

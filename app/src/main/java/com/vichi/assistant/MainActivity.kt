@@ -134,6 +134,8 @@ class MainActivity : AppCompatActivity() {
 
     fun evalJs(js: String) { runOnUiThread { webView.evaluateJavascript(js, null) } }
 
+    private var nvGen = 0
+
     fun startNativeVoice(lang: String) {
         runOnUiThread {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -146,32 +148,53 @@ class MainActivity : AppCompatActivity() {
                 return@runOnUiThread
             }
             VichiWakeService.pauseForMic()
-            speechRecognizer?.destroy()
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-            speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(p: Bundle?) { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('listening');") }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(v: Float) {}
-                override fun onBufferReceived(b: ByteArray?) {}
-                override fun onEndOfSpeech() { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');") }
-                override fun onError(e: Int) { VichiWakeService.resumeAfterMic(); evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError('Speech error: $e');") }
-                override fun onResults(results: Bundle?) { VichiWakeService.resumeAfterMic();
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                    evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(${JSONObject.quote(text)});")
-                }
-                override fun onPartialResults(p: Bundle?) {}
-                override fun onEvent(t: Int, p: Bundle?) {}
-            })
-            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.ifBlank { "en-IN" })
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            }
-            speechRecognizer?.startListening(i)
+            nvGen++
+            val gen = nvGen
+            val d = if (VichiWakeService.isRunning) 350L else 0L
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (gen == nvGen) beginNativeVoice(lang) }, d)
         }
     }
 
-    fun stopNativeVoice() { runOnUiThread { speechRecognizer?.stopListening(); VichiWakeService.resumeAfterMic() } }
+    private fun beginNativeVoice(lang: String) {
+        try { speechRecognizer?.destroy() } catch (_: Exception) {}
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('listening');") }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');") }
+            override fun onError(e: Int) {
+                VichiWakeService.resumeAfterMic()
+                val m = when (e) {
+                    7 -> "awaaz samajh nahi aayi, dobara boliye"
+                    6 -> "kuch suna nahi, dobara boliye"
+                    8 -> "mic busy hai, 2 second baad try karein"
+                    9 -> "microphone permission allow karein"
+                    3 -> "mic access nahi mil raha"
+                    1, 2, 4 -> "internet check karein"
+                    else -> "code " + e
+                }
+                evalJs("window.__onNativeVoiceError && window.__onNativeVoiceError(" + JSONObject.quote("Speech error: " + e + " (" + m + ")") + ");")
+            }
+            override fun onResults(results: Bundle?) {
+                VichiWakeService.resumeAfterMic()
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(" + JSONObject.quote(text) + ");")
+            }
+            override fun onPartialResults(p: Bundle?) {}
+            override fun onEvent(t: Int, p: Bundle?) {}
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, VichiWakeService.resolveLang(this@MainActivity, lang, false))
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this@MainActivity.packageName)
+        }
+        speechRecognizer?.startListening(i)
+    }
+
+    fun stopNativeVoice() { runOnUiThread { nvGen++; speechRecognizer?.stopListening(); VichiWakeService.resumeAfterMic() } }
 
     fun requestDeleteUris(uris: List<Uri>, onResult: (Boolean, String) -> Unit) {
         if (uris.isEmpty()) { onResult(true, "Nothing to delete."); return }
