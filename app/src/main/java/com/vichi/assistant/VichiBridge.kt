@@ -93,7 +93,7 @@ class VichiBridge(private val activity: MainActivity) {
             "gallery" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
             "calculator" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)
             "messages" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)
-            else -> activity.packageManager.getLaunchIntentForPackage(appOrPkg)
+            else -> AppFinder.launchIntent(activity, appOrPkg, name)
         }
         if (intent == null) return err("$name installed nahi mila")
         activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -196,6 +196,7 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun isAccessibilityEnabled(): Boolean = VichiAccessibilityService.instance != null
     @JavascriptInterface fun openAccessibilitySettings() { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    @JavascriptInterface fun findApps(query: String): String = AppFinder.toJson(AppFinder.search(activity, query, 5))
     @JavascriptInterface fun isWakeRunning(): Boolean = VichiWakeService.isRunning
     @JavascriptInterface fun setSttLang(l: String) { activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).edit().putString("stt_lang", l).apply() }
     @JavascriptInterface fun getSttLang(): String = activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).getString("stt_lang", "") ?: ""
