@@ -80,6 +80,7 @@ class VichiAccessibilityService : AccessibilityService() {
                 val txt = m.text?.toString()?.trim()?.lowercase() ?: ""
                 val cls = m.className?.toString() ?: ""
                 when {
+                    m.isEditable -> 3
                     txt == q && !cls.endsWith("ImageView") -> 0
                     !cls.endsWith("ImageView") -> 1
                     else -> 2
@@ -111,7 +112,8 @@ class VichiAccessibilityService : AccessibilityService() {
         if (node == null) return null
         val d = node.contentDescription?.toString()?.lowercase() ?: ""
         val h = if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString()?.lowercase() ?: "" else ""
-        if (d.contains(q) || h.contains(q)) return node
+        if (d == q) return node
+        if (!node.isEditable && (d.contains(q) || h.contains(q))) return node
         for (i in 0 until node.childCount) {
             val found = findNodeByDescOrHint(node.getChild(i), q)
             if (found != null) return found

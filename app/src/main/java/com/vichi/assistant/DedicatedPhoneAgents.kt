@@ -14,6 +14,15 @@ object DedicatedPhoneAgents {
         return false
     }
 
+    private fun waitForApp(pkgPart: String, a11y: VichiAccessibilityService, maxMs: Long = 5500L) {
+        val end = System.currentTimeMillis() + maxMs
+        while (System.currentTimeMillis() < end) {
+            val dump = a11y.dumpScreenTree()
+            if (dump.contains(pkgPart, ignoreCase = true) && dump.length > 180) { Thread.sleep(600); return }
+            Thread.sleep(450)
+        }
+    }
+
     private fun runReels(l: String, runner: AccessibilityAgentRunner, a11y: VichiAccessibilityService, bridge: VichiBridge) {
         val pkg = when {
             l.contains("youtube") || l.contains("shorts") -> "com.google.android.youtube"
@@ -23,11 +32,15 @@ object DedicatedPhoneAgents {
         val tab = if (pkg.contains("youtube")) "Shorts" else "Reels"
         bridge.logFromBg("Reels Agent: $pkg khol raha hoon...", "warn")
         bridge.openApp(pkg, tab)
-        Thread.sleep(2600)
+        waitForApp(pkg.substringAfterLast('.'), a11y, 5500L)
         if (!runner.active()) return
         if (!pkg.contains("musically")) {
-            a11y.clickByText(tab)
-            Thread.sleep(1500)
+            var ok = a11y.clickByText(tab)
+            if (!ok && pkg.contains("instagram")) {
+                val dm = a11y.resources.displayMetrics
+                ok = a11y.clickAt(dm.widthPixels * 0.70f, dm.heightPixels * 0.94f)
+            }
+            Thread.sleep(1800)
         }
         for (i in 1..4) {
             if (!runner.active()) break
@@ -62,7 +75,7 @@ object DedicatedPhoneAgents {
         val (contact, msg) = parsed
         bridge.logFromBg("WhatsApp Agent: '$contact' ko '$msg'", "warn")
         bridge.openApp("com.whatsapp", "WhatsApp")
-        Thread.sleep(2400)
+        waitForApp("whatsapp", a11y, 5000L)
         if (!runner.active()) return true
 
         var opened = a11y.clickByText(contact)
