@@ -16,14 +16,17 @@ import java.net.URL
 import java.util.Locale
 
 class VichiBridge(private val activity: MainActivity) {
+    companion object { @Volatile var activeBridge: VichiBridge? = null }
 
     private val storageSec = StorageSecurityManager(activity)
     private val mediaEditor = MediaEditorEngine(activity)
     private val reminders = ReminderEngine(activity)
+    private val agentRunner by lazy { AccessibilityAgentRunner(activity, this) }
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
     init {
+        activeBridge = this
         tts = TextToSpeech(activity) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 val res = tts?.setLanguage(Locale("ur", "PK"))
@@ -274,6 +277,14 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun listReminders(): String = reminders.listReminders()
     @JavascriptInterface fun deleteReminder(id: String): String = reminders.deleteReminder(id)
     @JavascriptInterface fun checkUpdates(): String = reminders.checkSystemUpdateStatus()
+
+    @JavascriptInterface fun saveAgentCfg(cfgJson: String) = agentRunner.saveConfig(cfgJson)
+    @JavascriptInterface fun startAgent(goal: String, cfgJson: String): String = agentRunner.start(goal, cfgJson)
+    @JavascriptInterface fun stopAgent(): String { agentRunner.stop(); return JSONObject().put("ok", true).toString() }
+    @JavascriptInterface fun confirmAgent(yes: Boolean): String { agentRunner.onUserConfirm(yes); return JSONObject().put("ok", true).toString() }
+    @JavascriptInterface fun readScreenAgent(cfgJson: String) = agentRunner.readScreen(cfgJson)
+    fun speakFromBg(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "vichi_bg_${System.currentTimeMillis()}") }
+    fun logFromBg(msg: String, type: String = "vichi") { activity.evalJs("window.logTerminal && window.logTerminal(${JSONObject.quote(msg)}, ${JSONObject.quote(type)});") }
 
     fun shutdown() { tts?.stop(); tts?.shutdown() }
     private fun err(msg: String) = JSONObject().put("ok", false).put("message", msg).toString()

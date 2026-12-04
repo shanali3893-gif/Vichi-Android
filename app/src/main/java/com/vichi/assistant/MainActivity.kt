@@ -150,21 +150,36 @@ class MainActivity : AppCompatActivity() {
             VichiWakeService.pauseForMic()
             nvGen++
             val gen = nvGen
-            val d = if (VichiWakeService.isRunning) 350L else 0L
+            val d = if (VichiWakeService.isRunning) 650L else 0L
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (gen == nvGen) beginNativeVoice(lang) }, d)
         }
     }
 
-    private fun beginNativeVoice(lang: String) {
+    private fun beginNativeVoice(lang: String, retried: Boolean = false) {
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        var partialText = ""
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('listening');") }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(v: Float) {}
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() { evalJs("window.__onNativeVoiceState && window.__onNativeVoiceState('processing');") }
+            override fun onPartialResults(p: Bundle?) {
+                val t = p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim() ?: ""
+                if (t.isNotEmpty()) partialText = t
+            }
             override fun onError(e: Int) {
+                if (e == 7 && partialText.isNotEmpty()) {
+                    VichiWakeService.resumeAfterMic()
+                    evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(" + JSONObject.quote(partialText) + ");")
+                    return
+                }
+                if ((e == 5 || e == 8) && !retried) {
+                    try { speechRecognizer?.destroy() } catch (_: Exception) {}
+                    Handler(Looper.getMainLooper()).postDelayed({ beginNativeVoice(lang, true) }, 450L)
+                    return
+                }
                 VichiWakeService.resumeAfterMic()
                 val m = when (e) {
                     7 -> "awaaz samajh nahi aayi, dobara boliye"
@@ -179,15 +194,18 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onResults(results: Bundle?) {
                 VichiWakeService.resumeAfterMic()
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: partialText
                 evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(" + JSONObject.quote(text) + ");")
             }
-            override fun onPartialResults(p: Bundle?) {}
             override fun onEvent(t: Int, p: Bundle?) {}
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, VichiWakeService.resolveLang(this@MainActivity, lang, false))
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this@MainActivity.packageName)
         }
@@ -213,7 +231,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
-        VichiWakeService.pauseForMic()
+        VichiWakeService.resumeAfterMic()
             speechRecognizer?.destroy()
         bridge.shutdown()
         super.onDestroy()

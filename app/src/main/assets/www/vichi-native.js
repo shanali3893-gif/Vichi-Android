@@ -57,7 +57,7 @@
     log(msg, 'warn');
   };
 
-  ['btnNativeMic', 'btnMic'].forEach(id => {
+  ['btnNativeMic'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', (e) => {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -119,45 +119,21 @@
     }
   }
 
+  function getAgentCfgJson() {
+    let pro = {};
+    try { pro = JSON.parse(localStorage.getItem('vichi_pro_cfg_v1') || '{}'); } catch {}
+    return JSON.stringify(Object.assign({}, getCfg(), pro));
+  }
+  try { VichiNative.saveAgentCfg && VichiNative.saveAgentCfg(getAgentCfgJson()); } catch {}
+  document.getElementById('btnSaveSettings')?.addEventListener('click', () => {
+    setTimeout(() => { try { VichiNative.saveAgentCfg && VichiNative.saveAgentCfg(getAgentCfgJson()); } catch {} }, 150);
+  });
+
   async function runPhoneAgent(goal) {
-    if (!VichiNative.isAccessibilityEnabled()) {
-      log('Phone control ke liye Accessibility ON karein (Agar blocked ho to App Info -> 3 dots -> Allow Restricted Settings).', 'warn');
-      say('[serious] اس کام کے لیے ایکسیسیبلٹی سیٹنگ آن کریں۔', 'serious');
-      VichiNative.openAccessibilitySettings();
-      return;
-    }
-    const cfg = getCfg();
-    if (!cfg.geminiKey || !navigator.onLine) {
-      log('Multi-step app agent ke liye Gemini Key aur Internet zaroori hai.', 'warn');
-      return;
-    }
-    log('V.I.C.H.I. Agent screen par kaam shuru kar raha hai...', 'warn');
-    for (let step = 0; step < 6; step++) {
-      const screen = VichiNative.a11yDumpScreen();
-      const prompt = `You are an Android UI Automation Agent. Goal: "${goal}".
-Current Screen JSON: ${screen}
-Rules: NEVER click Send/Pay/Delete buttons directly—instead return action="confirm_send" with a question!
-Return ONLY JSON: {"action":"open_app|click_text|type_text|scroll|confirm_send|done","target":"app pkg or button text","text":"text to type","reply_ur":"short Urdu status"}`;
-      const res = await geminiCall(cfg.geminiModel || 'gemini-3.5-flash-lite', {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      });
-      const plan = JSON.parse((res?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/```json|```/g, '').trim());
-      if (plan.action === 'open_app') VichiNative.openApp(plan.target, plan.target);
-      else if (plan.action === 'click_text') VichiNative.a11yClickText(plan.target);
-      else if (plan.action === 'type_text') VichiNative.a11yTypeText(plan.text || '', plan.target || '');
-      else if (plan.action === 'scroll') VichiNative.a11yScroll(plan.target || 'down');
-      else if (plan.action === 'confirm_send') {
-        pendingConfirm = { type: 'a11y_click', target: plan.target || 'Send' };
-        log(plan.reply_ur || 'Message type ho gaya hai—kya main Send daba doon? Haan/Na bolein.', 'warn');
-        say('[curious] میسج ٹائپ ہو گیا ہے، کیا میں سینڈ بٹن دبا دوں؟ ہاں یا نہ بولیں۔', 'curious');
-        return;
-      } else {
-        log(plan.reply_ur || 'Kaam mukammal ho gaya.', 'vichi');
-        say('[warm] آپ کا کام مکمل ہو گیا ہے۔', 'warm');
-        return;
-      }
-      await new Promise(r => setTimeout(r, 1400));
+    const res = JSON.parse(VichiNative.startAgent(goal, getAgentCfgJson()));
+    if (!res.ok) {
+      log(res.message || 'Agent start nahi hua.', 'warn');
+      say('[serious] ' + (res.message || 'فون ایجنٹ شروع نہیں ہو سکا۔'), 'serious');
     }
   }
 
@@ -277,7 +253,7 @@ Return ONLY JSON: {"action":"open_app|click_text|type_text|scroll|confirm_send|d
       return runAiPhotoEdit(cmd);
     }
 
-    if (/(whatsapp par|msg bhejo|message bhejo|type karo|screen par|tap karo|scroll)/i.test(lower)) {
+    if (/(whatsapp\s+(par|pe|mein|me)|msg\s*(bhejo|send|karo|likho)|message\s*(bhejo|send|karo|likho)|type\s*karo|screen\s*par|tap\s*karo|scroll|reels|likh\s*do|bhej\s*do|میسج|سکرول)/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       return runPhoneAgent(cmd);
     }

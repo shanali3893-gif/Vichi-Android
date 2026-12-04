@@ -58,6 +58,8 @@ class VichiAccessibilityService : AccessibilityService() {
                     if (hint.isNotEmpty()) put("hint", hint.take(50))
                     put("clickable", node.isClickable)
                     put("editable", node.isEditable)
+                    val cn = node.className?.toString()?.substringAfterLast('.') ?: ""
+                    if (cn.isNotEmpty()) put("cls", cn)
                     put("cx", rect.centerX())
                     put("cy", rect.centerY())
                 })
@@ -71,22 +73,35 @@ class VichiAccessibilityService : AccessibilityService() {
 
     fun clickByText(target: String): Boolean {
         val root = rootInActiveWindow ?: return false
+        val q = target.trim().lowercase()
         val matches = root.findAccessibilityNodeInfosByText(target)
         if (!matches.isNullOrEmpty()) {
-            for (m in matches) {
+            val ordered = matches.sortedBy { m ->
+                val txt = m.text?.toString()?.trim()?.lowercase() ?: ""
+                val cls = m.className?.toString() ?: ""
+                when {
+                    txt == q && !cls.endsWith("ImageView") -> 0
+                    !cls.endsWith("ImageView") -> 1
+                    else -> 2
+                }
+            }
+            for (m in ordered) {
                 var cur: AccessibilityNodeInfo? = m
                 while (cur != null) {
                     if (cur.isClickable) {
-                        return cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                        val r = Rect(); cur.getBoundsInScreen(r)
+                        if (r.width() > 0 && r.height() > 0) return clickAt(r.centerX().toFloat(), r.centerY().toFloat())
                     }
                     cur = cur.parent
                 }
+                val r = Rect(); m.getBoundsInScreen(r)
+                if (r.width() > 0 && r.height() > 0) return clickAt(r.centerX().toFloat(), r.centerY().toFloat())
             }
         }
-        val byDesc = findNodeByDescOrHint(root, target.lowercase())
+        val byDesc = findNodeByDescOrHint(root, q)
         if (byDesc != null) {
-            val rect = Rect()
-            byDesc.getBoundsInScreen(rect)
+            val rect = Rect(); byDesc.getBoundsInScreen(rect)
             return clickAt(rect.centerX().toFloat(), rect.centerY().toFloat())
         }
         return false

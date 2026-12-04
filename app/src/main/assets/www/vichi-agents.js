@@ -128,7 +128,7 @@
       window.runCommand(trailing.trim());
     } else {
       say('[warm] جی فرمائیے؟', 'warm');
-      setTimeout(() => document.getElementById('btnNativeMic')?.click(), 900);
+      const prevDone = window.__onNativeTtsDone; let fired = false; const go = () => { if (fired) return; fired = true; window.__onNativeTtsDone = prevDone; setTimeout(() => document.getElementById('btnNativeMic')?.click(), 220); }; window.__onNativeTtsDone = () => { prevDone && prevDone(); go(); }; setTimeout(go, 2600);
     }
     setTimeout(() => VichiNative.setBubbleState('V', false), 3500);
   };

@@ -163,7 +163,6 @@
     <div class="top-controls">
       <button type="button" class="hud-btn active" id="btnPanels">PANELS</button>
       <button type="button" class="hud-btn" id="btnScan">SCAN</button>
-      <button type="button" class="hud-btn" id="btnMic">MIC: OFF</button>
       <button type="button" class="hud-btn active" id="btnAudio">VOICE: ON</button>
       <button type="button" class="hud-btn" id="btnSettings">SETTINGS</button>
     </div>
@@ -1307,7 +1306,7 @@ Return ONLY valid JSON:
       if (isSpeaking) { stopAllSpeech(); SoundFX.click(); logTerminal('Voice rok di gayi hai.'); }
       else { triggerScan(); playWelcomeVoice(); }
     });
-    document.getElementById('btnMic').addEventListener('click', toggleMic);
+    document.getElementById('btnMic')?.addEventListener('click', toggleMic);
     document.getElementById('btnAudio').addEventListener('click', (e) => {
       const on = SoundFX.toggle();
       e.target.textContent = on ? 'VOICE: ON' : 'VOICE: OFF'; e.target.classList.toggle('active', on);

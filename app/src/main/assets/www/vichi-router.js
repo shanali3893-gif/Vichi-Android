@@ -18,6 +18,7 @@
     var strong = STRONG.test(s), weak = !strong && WEAK.test(s);
     if (!strong && !weak) return false;
     if (SKIP.test(s)) return false;
+    /* MULTI_STEP_GUARD */ if (/\b(msg|message|send|bhejo|likho|type|scroll|reels|comment|like|follow|karke|krke|aur|mein|par)\b|میسج|بھیجو|سکرول/i.test(s)) return false;
     var N = window.VichiNative;
     if (!N || !N.findApps || !N.openApp) return false;
     var target = clean(s);
