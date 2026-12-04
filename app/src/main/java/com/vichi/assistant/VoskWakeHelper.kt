@@ -20,10 +20,18 @@ object VoskWakeHelper {
         try {
             onStatus("Wake model download ho raha hai (~40MB, sirf 1 baar)...")
             val conn = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = true; connectTimeout = 20000; readTimeout = 60000
+                instanceFollowRedirects = true; connectTimeout = 20000; readTimeout = 180000
             }
             if (conn.responseCode !in 200..299) return null
-            conn.inputStream.use { inp -> FileOutputStream(zipFile).use { out -> inp.copyTo(out) } }
+            val total = conn.contentLengthLong.coerceAtLeast(1L); val buf = ByteArray(16384); var got = 0L; var lastP = -1
+            conn.inputStream.use { inp -> FileOutputStream(zipFile).use { out ->
+                while (true) {
+                    val n = inp.read(buf); if (n == -1) break
+                    out.write(buf, 0, n); got += n
+                    val pct = ((got * 100) / total).toInt().coerceIn(0, 100)
+                    if (pct >= lastP + 20) { lastP = pct; onStatus("Wake model download: $pct%") }
+                }
+            } }
 
             onStatus("Wake model extract ho raha hai...")
             val tmpDir = File(ctx.filesDir, "vosk-model-tmp").apply { deleteRecursively(); mkdirs() }

@@ -24,13 +24,17 @@ class VichiBridge(private val activity: MainActivity) {
     private val agentRunner by lazy { AccessibilityAgentRunner(activity, this) }
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var urduTtsOk = false
 
     init {
         activeBridge = this
         tts = TextToSpeech(activity) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val res = tts?.setLanguage(Locale("ur", "PK"))
-                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) tts?.language = Locale("ur")
+                val picks = listOf(Locale("ur", "PK"), Locale("ur"), Locale("hi", "IN"), Locale("en", "IN"), Locale.getDefault())
+                for (loc in picks) {
+                    val r = tts?.setLanguage(loc) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) { urduTtsOk = (loc.language == "ur" || loc.language == "hi"); break }
+                }
                 ttsReady = true
             }
         }
@@ -139,6 +143,7 @@ class VichiBridge(private val activity: MainActivity) {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "vichi_${System.currentTimeMillis()}")
         return JSONObject().put("ok", true).toString()
     }
+    @JavascriptInterface fun hasUrduTts(): Boolean = urduTtsOk
     @JavascriptInterface fun ttsStop() { tts?.stop() }
     @JavascriptInterface fun startVoice(lang: String) = activity.startNativeVoice(lang)
     @JavascriptInterface fun stopVoice() = activity.stopNativeVoice()

@@ -1,15 +1,15 @@
 (function () {
+  const S = window.VichiHoloShapes;
   const hc = document.createElement('canvas');
   hc.id = 'holoCanvas';
   hc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;';
   document.body.appendChild(hc);
-
   const ctx = hc.getContext('2d');
-  let active = false, mode = 'sphere', rotY = 0, rotX = 0, burst = 0, camStream = null;
-  const pts = Array.from({ length: 160 }, (_, i) => {
-    const phi = Math.acos(1 - 2 * (i + 0.5) / 160), th = Math.PI * (1 + Math.sqrt(5)) * i;
-    return { bx: Math.sin(phi) * Math.cos(th), by: Math.cos(phi), bz: Math.sin(phi) * Math.sin(th), c: i % 3 === 0 ? '#ffb300' : (i % 5 === 0 ? '#34d399' : '#00e5ff') };
-  });
+
+  let active = false, mode = 'sphere', pts = S.makePoints('sphere');
+  let rotX = 0.2, rotY = 0, targetRotX = 0.2, targetRotY = 0, scale = 1, targetScale = 1;
+  let camStream = null, hands = null, mpReady = false, mpBusy = false, latestLm = null;
+  let fingerBuf = [], lastSwitchMs = 0;
 
   const vid = document.createElement('video');
   vid.playsInline = true; vid.muted = true;
@@ -20,75 +20,135 @@
   function resize() { hc.width = window.innerWidth; hc.height = window.innerHeight; }
   window.addEventListener('resize', resize); resize();
 
+  function setMode(m) {
+    if (!S.LABELS[m] || m === mode) return;
+    mode = m; pts = S.makePoints(m);
+  }
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function countFingers(lm) {
+    let f = 0;
+    const w = lm[0];
+    [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([t, p]) => {
+      if (dist(w, lm[t]) > dist(w, lm[p]) * 1.12) f++;
+    });
+    if (dist(lm[4], lm[17]) > dist(lm[3], lm[17]) * 1.15 && dist(lm[4], lm[5]) > dist(lm[2], lm[5]) * 0.9) f++;
+    return f;
+  }
+
+  function loadMediaPipe() {
+    if (mpReady || !navigator.onLine) return;
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';
+    sc.onload = () => {
+      try {
+        hands = new window.Hands({
+          locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/' + f
+        });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.55 });
+        hands.onResults(res => {
+          mpBusy = false;
+          const lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
+          latestLm = lm || null;
+          if (!lm) return;
+          const palm = lm[9];
+          targetRotY = (0.5 - palm.x) * 3.4;
+          targetRotX = (palm.y - 0.5) * 2.4;
+          const palmSz = dist(lm[0], lm[9]);
+          targetScale = Math.max(0.6, Math.min(1.85, palmSz * 4.5));
+          const f = countFingers(lm);
+          fingerBuf.push(f); if (fingerBuf.length > 5) fingerBuf.shift();
+          const stable = fingerBuf.length >= 4 && fingerBuf.every(v => v === f);
+          if (stable && Date.now() - lastSwitchMs > 600) {
+            lastSwitchMs = Date.now();
+            setMode(S.MODES[Math.min(5, Math.max(0, f))]);
+          }
+        });
+        mpReady = true;
+      } catch {}
+    };
+    document.head.appendChild(sc);
+  }
+
+  function fallbackMotion() {
+    if (!camStream || vid.readyState < 2) return;
+    mCtx.drawImage(vid, 0, 0, 48, 36);
+    const data = mCtx.getImageData(0, 0, 48, 36).data;
+    if (prevFrame) {
+      let sx = 0, sy = 0, cnt = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.abs(data[i] - prevFrame[i]) + Math.abs(data[i + 1] - prevFrame[i + 1]) > 45) {
+          const p = i >> 2; sx += 48 - (p % 48); sy += Math.floor(p / 48); cnt++;
+        }
+      }
+      if (cnt > 28) { targetRotY += ((sx / cnt) / 48 - 0.5) * 0.22; targetRotX = ((sy / cnt) / 36 - 0.5) * 1.4; }
+    }
+    prevFrame = new Uint8ClampedArray(data);
+  }
+
+  function drawHandSkeleton(lm) {
+    if (!lm) return;
+    const links = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+    ctx.strokeStyle = 'rgba(0,229,255,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    links.forEach(([a, b]) => {
+      ctx.moveTo((1 - lm[a].x) * hc.width, lm[a].y * hc.height);
+      ctx.lineTo((1 - lm[b].x) * hc.width, lm[b].y * hc.height);
+    });
+    ctx.stroke();
+    ctx.fillStyle = '#ffb300';
+    [4, 8, 12, 16, 20].forEach(i => {
+      ctx.beginPath(); ctx.arc((1 - lm[i].x) * hc.width, lm[i].y * hc.height, 4.5, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
   async function startHolo() {
     active = true; hc.style.display = 'block';
     const b = document.getElementById('btnHolo'); if (b) { b.textContent = 'HOLO: ON'; b.classList.add('active'); }
+    loadMediaPipe();
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 160, height: 120 } });
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 } });
       vid.srcObject = camStream; await vid.play();
     } catch {}
-    loop();
+    requestAnimationFrame(loop);
   }
 
   function stopHolo() {
-    active = false; hc.style.display = 'none';
+    active = false; hc.style.display = 'none'; latestLm = null;
     const b = document.getElementById('btnHolo'); if (b) { b.textContent = 'HOLODESK'; b.classList.remove('active'); }
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
     prevFrame = null;
   }
 
-  window.addEventListener('touchmove', (e) => {
+  window.addEventListener('touchmove', e => {
     if (!active || !e.touches[0]) return;
-    rotY += 0.08; rotX = (e.touches[0].clientY / window.innerHeight - 0.5) * 1.4;
-    if (e.touches.length >= 2) { mode = 'firework'; burst = 1.6; }
+    targetRotY += 0.08; targetRotX = (e.touches[0].clientY / window.innerHeight - 0.5) * 1.4;
+    if (e.touches.length >= 1 && e.touches.length <= 5) setMode(S.MODES[e.touches.length]);
   }, { passive: true });
 
-  function trackHandMotion() {
-    if (!camStream || vid.readyState < 2) return;
-    mCtx.drawImage(vid, 0, 0, 48, 36);
-    const data = mCtx.getImageData(0, 0, 48, 36).data;
-    if (prevFrame) {
-      let sumX = 0, sumY = 0, cnt = 0;
-      for (let y = 0; y < 36; y++) for (let x = 0; x < 48; x++) {
-        const idx = (y * 48 + x) * 4;
-        const diff = Math.abs(data[idx] - prevFrame[idx]) + Math.abs(data[idx + 1] - prevFrame[idx + 1]);
-        if (diff > 45) { sumX += (48 - x); sumY += y; cnt++; }
-      }
-      if (cnt > 28) {
-        const nx = (sumX / cnt) / 48 - 0.5, ny = (sumY / cnt) / 36 - 0.5;
-        rotY += nx * 0.14; rotX += (ny - rotX) * 0.12;
-        if (cnt > 380) { mode = 'firework'; burst = 1.8; }
-        else if (cnt > 90 && mode === 'firework' && burst < 0.2) mode = 'vortex';
-      }
-    }
-    prevFrame = new Uint8ClampedArray(data);
-  }
-
-  function loop() {
+  function loop(now) {
     if (!active) return;
-    trackHandMotion();
-    ctx.clearRect(0, 0, hc.width, hc.height);
-    const cx = hc.width / 2, cy = hc.height / 2, R = Math.min(hc.width, hc.height) * 0.31 * (1 + burst);
-    rotY += mode === 'vortex' ? 0.045 : 0.015;
-    burst = Math.max(0, burst * 0.94);
-    if (burst < 0.05 && mode === 'firework') mode = 'sphere';
+    if (mpReady && hands && camStream && vid.readyState >= 2 && !mpBusy) {
+      mpBusy = true; hands.send({ image: vid }).catch(() => { mpBusy = false; });
+    } else if (!mpReady) fallbackMotion();
 
-    const cyc = Math.cos(rotY), sys = Math.sin(rotY), cxc = Math.cos(rotX), sxc = Math.sin(rotX);
-    pts.forEach((p, i) => {
-      let x = p.bx, y = p.by, z = p.bz;
-      if (mode === 'vortex') { const a = i * 0.2 + rotY * 2; x = Math.cos(a) * (0.4 + (i % 10) * 0.07); z = Math.sin(a) * (0.4 + (i % 10) * 0.07); }
-      const x1 = x * cyc - z * sys, z1 = x * sys + z * cyc;
-      const y2 = y * cxc - z1 * sxc, z2 = y * sxc + z1 * cxc;
-      const sc = 1.6 / (2.6 - z2);
-      ctx.fillStyle = p.c; ctx.globalAlpha = Math.max(0.25, (z2 + 1.2) / 2.2);
-      ctx.beginPath(); ctx.arc(cx + x1 * R * sc, cy + y2 * R * sc, Math.max(1.5, 3.2 * sc), 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.globalAlpha = 1;
+    rotX += (targetRotX - rotX) * 0.15;
+    rotY += (targetRotY - rotY) * 0.15 + (latestLm ? 0.005 : 0.015);
+    scale += (targetScale - scale) * 0.12;
+
+    ctx.clearRect(0, 0, hc.width, hc.height);
+    const cx = hc.width / 2, cy = hc.height / 2, R = Math.min(hc.width, hc.height) * 0.30 * scale;
+    S.drawShape(ctx, mode, pts, rotX, rotY, cx, cy, R, now);
+    drawHandSkeleton(latestLm);
+
+    ctx.fillStyle = '#00e5ff'; ctx.font = '600 12px Orbitron, monospace'; ctx.textAlign = 'center';
+    ctx.fillText((S.LABELS[mode] || mode) + (mpReady ? ' [AI HAND]' : ' [TOUCH/CAM]'), cx, cy + Math.min(hc.width, hc.height) * 0.38);
     requestAnimationFrame(loop);
   }
 
   const topCtrl = document.querySelector('.top-controls');
-  if (topCtrl) {
+  if (topCtrl && !document.getElementById('btnHolo')) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hud-btn';
     b.id = 'btnHolo'; b.textContent = 'HOLODESK';
     b.onclick = () => active ? stopHolo() : startHolo();
@@ -98,10 +158,12 @@
   const prevRun = window.runCommand;
   window.runCommand = async function (raw) {
     const l = (raw || '').toLowerCase().trim();
-    if (/^(holodesk on|activate holodesk|3d on)/i.test(l)) { startHolo(); return window.speak && window.speak('[warm] ہولو ڈیسک تھری ڈی موڈ آن کر دیا ہے۔', 'warm'); }
-    if (/^(holodesk off|3d off)/i.test(l)) { stopHolo(); return window.speak && window.speak('[calm] ہولو ڈیسک بند کر دیا ہے۔', 'calm'); }
-    if (/^(firework|burst)/i.test(l)) { if (!active) startHolo(); mode = 'firework'; burst = 1.8; return; }
-    if (/^(vortex|sphere)/i.test(l)) { if (!active) startHolo(); mode = l.includes('vortex') ? 'vortex' : 'sphere'; return; }
+    if (/^(holodesk on|activate holodesk|3d on)/i.test(l)) { startHolo(); return window.speak && window.speak('[warm] تھری ڈی ہولوڈیسک آن کر دیا ہے۔ اب انگلیوں سے شیپ بدلیں۔', 'warm'); }
+    if (/^(holodesk off|3d off)/i.test(l)) { stopHolo(); return window.speak && window.speak('[calm] ہولوڈیسک بند کر دیا ہے۔', 'calm'); }
+    const hit = S.MODES.find(m => l.includes(m) || (m === 'swords' && l.includes('sword')));
+    if (hit && /^(shape|mode|holo|show|swords|cube|dna|galaxy|reactor|sphere)/i.test(l)) {
+      if (!active) startHolo(); setMode(hit); return;
+    }
     return prevRun(raw);
   };
 })();

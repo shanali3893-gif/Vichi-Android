@@ -29,8 +29,7 @@ class VichiWakeService : Service(), RecognitionListener {
         fun resolveLang(c: Context, l: String, forWake: Boolean): String {
             val p = c.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).getString("stt_lang", "") ?: ""
             if (p.isNotBlank()) return p
-            val generic = l.isBlank() || l == "auto" || l == "en-IN"
-            return if (generic) (if (forWake) "en-IN" else "ur-PK") else l
+            return if (l.isBlank() || l == "auto") "en-IN" else l
         }
 
         fun startSafe(a: MainActivity, lang: String) {

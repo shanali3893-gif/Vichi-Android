@@ -66,16 +66,20 @@
     }, true);
   });
 
-  // 3. Offline Native Urdu TTS fallback hook
+  // 3. Native Android TTS Hook /* NATIVE_TTS_ALWAYS_V1 */
   const origSpeak = window.speak;
   window.speak = async function (taggedUrdu, emo) {
     const cfg = getCfg();
-    if (cfg.voiceEngine === 'termux' || (!navigator.onLine && cfg.voiceEngine !== 'browser')) {
-      const plain = String(taggedUrdu || '').replace(/\[(calm|warm|empathetic|curious|cheerful|serious|soft)\]/gi, '').trim();
-      if (plain) VichiNative.ttsSpeak(plain, 0.94, 0.88);
-      return;
+    if (cfg.voiceEngine === 'elevenlabs' && cfg.elevenKey && cfg.elevenVoice && navigator.onLine) {
+      return origSpeak.call(this, taggedUrdu, emo);
     }
-    return origSpeak.call(this, taggedUrdu, emo);
+    const plain = String(taggedUrdu || '').replace(/\[(calm|warm|empathetic|curious|cheerful|serious|soft)\]/gi, '').replace(/\s+/g, ' ').trim();
+    if (!plain) return;
+    if (VichiNative.hasUrduTts && !VichiNative.hasUrduTts() && !window.__urduWarned) {
+      window.__urduWarned = true;
+      log('Note: Phone TTS mein Urdu/Hindi voice missing hai, Phone Settings -> Text-to-speech mein download karein.', 'warn');
+    }
+    VichiNative.ttsSpeak(plain, 0.96, 0.92);
   };
 
   // 4. Async Native Callbacks
@@ -253,7 +257,7 @@
       return runAiPhotoEdit(cmd);
     }
 
-    if (/(whatsapp\s+(par|pe|mein|me)|msg\s*(bhejo|send|karo|likho)|message\s*(bhejo|send|karo|likho)|type\s*karo|screen\s*par|tap\s*karo|scroll|reels|likh\s*do|bhej\s*do|میسج|سکرول)/i.test(lower)) {
+    if (/(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\s*ke|krke|karke|aur)/i.test(lower) || /(msg|message)\s*(bhejo|send|karo|kro|likho)|type\s*k[ae]?ro|screen\s*par|tap\s*k[ae]?ro|reels?\s*scroll|scroll\s*k[ae]?ro/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       return runPhoneAgent(cmd);
     }
