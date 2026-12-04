@@ -71,6 +71,10 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         }
         // Dedicated agents work even offline; AI loop checks keys internally if needed
         stop()
+        val showB = ctx.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).getBoolean("bubble_while_work", true)
+        if (showB && !VichiBubbleService.isRunning && android.provider.Settings.canDrawOverlays(ctx)) {
+            try { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, VichiBubbleService::class.java)) } catch (_: Exception) {}
+        }
         isRunning = true
         Thread { runLoop(goal, cfg) }.start()
         return JSONObject().put("ok", true).toString()

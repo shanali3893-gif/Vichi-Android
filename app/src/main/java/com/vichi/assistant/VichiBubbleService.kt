@@ -28,10 +28,12 @@ class VichiBubbleService : Service() {
 
     private var wm: WindowManager? = null
     private var root: LinearLayout? = null
-    private var orb: TextView? = null
+    private var orb: VichiOrbView? = null
     private var hud: LinearLayout? = null
     private var statusTv: TextView? = null
     private var confirmRow: LinearLayout? = null
+    private var callRow: LinearLayout? = null
+    private var ansBtn: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var sr: SpeechRecognizer? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -42,17 +44,13 @@ class VichiBubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
-        startFgBubble()
-        isRunning = true; activeBubble = this
+        startFgBubble(); isRunning = true; activeBubble = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         d = resources.displayMetrics.density
-        val orbSize = (50 * d).toInt()
+        val orbSize = (56 * d).toInt()
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        orb = TextView(this).apply {
-            text = "V"; textSize = 17f; gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#00E5FF")); background = circleBg("#00E5FF"); elevation = 8f * d
-        }
+        orb = VichiOrbView(this).apply { elevation = 8f * d }
         hud = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             setPadding(dp(8), dp(6), dp(8), dp(8)); background = boxBg("#00E5FF")
@@ -72,7 +70,14 @@ class VichiBubbleService : Service() {
         confirmRow?.addView(mkBtn("HAAN", "#34D399") { AccessibilityAgentRunner.activeRunner?.onUserConfirm(true) })
         confirmRow?.addView(mkBtn("NA", "#FF3B30") { AccessibilityAgentRunner.activeRunner?.onUserConfirm(false) })
 
-        hud?.addView(statusTv); hud?.addView(row1); hud?.addView(confirmRow)
+        callRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE; setPadding(0, dp(5), 0, 0) }
+        ansBtn = mkBtn("ANS", "#34D399") { VichiCallReceiver.answerCall(this) }
+        callRow?.addView(ansBtn)
+        callRow?.addView(mkBtn("SPK+", "#00E5FF") { val on = VichiCallReceiver.toggleSpeaker(this); statusTv?.text = if (on) "Speaker ON" else "Speaker OFF" })
+        callRow?.addView(mkBtn("MUTE", "#FFB300") { val on = VichiCallReceiver.toggleMute(this); statusTv?.text = if (on) "Mic Muted" else "Mic Unmuted" })
+        callRow?.addView(mkBtn("CUT", "#FF3B30") { VichiCallReceiver.endCall(this); hideCallControls() })
+
+        hud?.addView(statusTv); hud?.addView(row1); hud?.addView(confirmRow); hud?.addView(callRow)
         root?.addView(orb, LinearLayout.LayoutParams(orbSize, orbSize))
         root?.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
 
@@ -92,15 +97,22 @@ class VichiBubbleService : Service() {
             }
         }
         wm?.addView(root, params)
+        MainActivity.activeInstance?.evalJs("window.__onBubbleState && window.__onBubbleState(true);")
     }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.getBooleanExtra("auto_listen", false) == true) handler.postDelayed({ triggerFromWake() }, 350L)
+        return START_STICKY
+    }
+
+    fun triggerFromWake() { handler.post { hud?.visibility = View.VISIBLE; startBubbleMic() } }
 
     private fun startFgBubble() {
         try {
-            val ch = "vichi_bubble"
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(ch, "V.I.C.H.I Bubble HUD", NotificationManager.IMPORTANCE_LOW))
+            val ch = "vichi_bubble"; val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(ch, "V.I.C.H.I Bubble", NotificationManager.IMPORTANCE_LOW))
             val n = NotificationCompat.Builder(this, ch).setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("V.I.C.H.I // HUD Active").setContentText("Floating Bubble Ready").setOngoing(true).build()
+                .setContentTitle("V.I.C.H.I // Orb Active").setContentText("Floating HUD Ready").setOngoing(true).build()
             val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (Build.VERSION.SDK_INT >= 30 && hasMic) startForeground(1002, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(1002, n)
         } catch (_: Exception) {}
@@ -108,14 +120,11 @@ class VichiBubbleService : Service() {
 
     private fun startBubbleMic() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { openVichi(""); return }
-        VichiBridge.activeBridge?.ttsStop()
-        VichiWakeService.pauseForMic()
-        setBubbleState("MIC", true)
-        statusTv?.text = "SUN RAHA HOON..."
+        VichiBridge.activeBridge?.ttsStop(); VichiWakeService.pauseForMic()
+        setBubbleState("MIC", true); statusTv?.text = "SUN RAHA HOON..."
         handler.postDelayed({
             try {
-                sr?.destroy()
-                sr = SpeechRecognizer.createSpeechRecognizer(this)
+                sr?.destroy(); sr = SpeechRecognizer.createSpeechRecognizer(this)
                 var partial = ""
                 sr?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(p: Bundle?) {}
@@ -125,11 +134,11 @@ class VichiBubbleService : Service() {
                     override fun onEndOfSpeech() { statusTv?.text = "SOCH RAHA..." }
                     override fun onPartialResults(p: Bundle?) { p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) partial = it } }
                     override fun onError(e: Int) {
-                        VichiWakeService.resumeAfterMic(); setBubbleState("V", false)
+                        VichiWakeService.resumeAfterMic(); setBubbleState("", false)
                         if (e == 7 && partial.isNotBlank()) handleSpoken(partial) else statusTv?.text = "Dubara SPK dabayein (err $e)"
                     }
                     override fun onResults(r: Bundle?) {
-                        VichiWakeService.resumeAfterMic(); setBubbleState("V", false)
+                        VichiWakeService.resumeAfterMic(); setBubbleState("", false)
                         val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: partial
                         if (t.isNotBlank()) handleSpoken(t) else statusTv?.text = "Kuch suna nahi"
                     }
@@ -142,7 +151,7 @@ class VichiBubbleService : Service() {
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
                 })
-            } catch (_: Exception) { VichiWakeService.resumeAfterMic(); setBubbleState("V", false) }
+            } catch (_: Exception) { VichiWakeService.resumeAfterMic(); setBubbleState("", false) }
         }, 450L)
     }
 
@@ -153,7 +162,6 @@ class VichiBubbleService : Service() {
     }
 
     private fun dp(v: Int) = (v * d).toInt()
-    private fun circleBg(hex: String) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#E6020A12")); setStroke(dp(2), Color.parseColor(hex)) }
     private fun boxBg(hex: String) = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(Color.parseColor("#EB04101C")); setStroke(dp(1), Color.parseColor(hex)) }
     private fun mkBtn(lbl: String, hex: String, fn: () -> Unit) = TextView(this).apply {
         text = lbl; textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.parseColor(hex))
@@ -171,8 +179,7 @@ class VichiBubbleService : Service() {
 
     fun setBubbleState(label: String, busy: Boolean) {
         orb?.post {
-            val hex = if (busy) "#FFB300" else "#00E5FF"
-            orb?.text = label.take(3).ifBlank { "V" }; orb?.setTextColor(Color.parseColor(hex)); orb?.background = circleBg(hex)
+            orb?.setState(label, busy)
             if (!busy && statusTv?.text?.startsWith("WORKING") == true) statusTv?.text = "V.I.C.H.I // READY"
             else if (busy) statusTv?.text = "WORKING ($label)..."
         }
@@ -180,6 +187,10 @@ class VichiBubbleService : Service() {
 
     fun showConfirm(msg: String) { orb?.post { statusTv?.text = msg.take(65); confirmRow?.visibility = View.VISIBLE; hud?.visibility = View.VISIBLE } }
     fun hideConfirm() { orb?.post { confirmRow?.visibility = View.GONE; statusTv?.text = "V.I.C.H.I // READY" } }
+    fun showCallControls(who: String, ringing: Boolean) {
+        orb?.post { statusTv?.text = if (ringing) "CALL: $who" else who; ansBtn?.visibility = if (ringing) View.VISIBLE else View.GONE; callRow?.visibility = View.VISIBLE; hud?.visibility = View.VISIBLE }
+    }
+    fun hideCallControls() { orb?.post { callRow?.visibility = View.GONE; statusTv?.text = "V.I.C.H.I // READY" } }
 
     override fun onDestroy() {
         isRunning = false; if (activeBubble === this) activeBubble = null

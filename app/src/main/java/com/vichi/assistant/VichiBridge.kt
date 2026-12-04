@@ -207,6 +207,11 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun findApps(query: String): String = AppFinder.toJson(AppFinder.search(activity, query, 5))
     @JavascriptInterface fun isWakeRunning(): Boolean = VichiWakeService.isRunning
     @JavascriptInterface fun setSttLang(l: String) { activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).edit().putString("stt_lang", l).apply() }
+    @JavascriptInterface fun getPrefBool(k: String, defVal: Boolean): Boolean =
+        activity.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).getBoolean(k, defVal)
+    @JavascriptInterface fun setPrefBool(k: String, v: Boolean) {
+        activity.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).edit().putBoolean(k, v).apply()
+    }
     @JavascriptInterface fun getSttLang(): String = activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).getString("stt_lang", "") ?: ""
 
     // ===== STEP1: permission status + settings openers =====
@@ -220,6 +225,7 @@ class VichiBridge(private val activity: MainActivity) {
         o.put("RECORD_AUDIO", vP("RECORD_AUDIO"))
         o.put("CAMERA", vP("CAMERA"))
         o.put("CALL_PHONE", vP("CALL_PHONE"))
+        o.put("PHONE_ASSISTANT", vP("READ_PHONE_STATE") && vP("READ_CALL_LOG") && vP("READ_CONTACTS") && vP("ANSWER_PHONE_CALLS"))
         o.put("MEDIA", if (sdk >= 33) vP("READ_MEDIA_IMAGES") && vP("READ_MEDIA_VIDEO") else vP("READ_EXTERNAL_STORAGE"))
         o.put("NOTIFICATIONS", if (sdk >= 33) vP("POST_NOTIFICATIONS") else true)
         o.put("WRITE_SETTINGS", android.provider.Settings.System.canWrite(a))
@@ -253,6 +259,7 @@ class VichiBridge(private val activity: MainActivity) {
                         "RECORD_AUDIO" -> listOf("RECORD_AUDIO")
                         "CAMERA" -> listOf("CAMERA")
                         "CALL_PHONE" -> listOf("CALL_PHONE")
+                        "PHONE_ASSISTANT" -> listOf("READ_PHONE_STATE", "READ_CALL_LOG", "READ_CONTACTS", "ANSWER_PHONE_CALLS", "CALL_PHONE")
                         "MEDIA" -> if (sdk >= 33) listOf("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO") else listOf("READ_EXTERNAL_STORAGE")
                         "NOTIFICATIONS" -> if (sdk >= 33) listOf("POST_NOTIFICATIONS") else listOf()
                         else -> listOf()

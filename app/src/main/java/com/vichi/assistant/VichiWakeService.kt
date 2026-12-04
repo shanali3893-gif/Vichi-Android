@@ -138,12 +138,20 @@ class VichiWakeService : Service(), RecognitionListener {
         lastHitMs = now
         stopListeningOnly()
         handler.post {
-            val act = MainActivity.activeInstance
-            if (act != null) act.handleWakeTrigger("")
-            else startActivity(Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                putExtra("wake_cmd", ""); putExtra("wake_triggered", true)
-            })
+            val prefs = getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE)
+            val bubbleMode = prefs.getBoolean("bubble_on_wake", true) && android.provider.Settings.canDrawOverlays(this)
+            if (bubbleMode) {
+                val b = VichiBubbleService.activeBubble
+                if (b != null) b.triggerFromWake()
+                else ContextCompat.startForegroundService(this, Intent(this, VichiBubbleService::class.java).putExtra("auto_listen", true))
+            } else {
+                val act = MainActivity.activeInstance
+                if (act != null) act.handleWakeTrigger("")
+                else startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra("wake_cmd", ""); putExtra("wake_triggered", true)
+                })
+            }
         }
         handler.postDelayed({ if (isRunning && !pausedForDirectMic && speechSvc == null) startListeningOnly() }, 6500L)
     }
