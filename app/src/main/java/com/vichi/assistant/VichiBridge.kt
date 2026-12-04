@@ -283,6 +283,18 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun deleteReminder(id: String): String = reminders.deleteReminder(id)
     @JavascriptInterface fun checkUpdates(): String = reminders.checkSystemUpdateStatus()
 
+    fun dispatchBubbleCommand(cmd: String) {
+        val l = cmd.lowercase().trim()
+        if (Regex("(torch|flash).*(on|jalao)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("on"); speakFromBg("ٹارچ آن کر دی ہے۔"); return }
+        if (Regex("(torch|flash).*(off|band)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("off"); speakFromBg("ٹارچ بند کر دی ہے۔"); return }
+        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
+                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        if (isAgent) {
+            agentRunner.start(cmd, "")
+            return
+        }
+        activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
+    }
     @JavascriptInterface fun saveAgentCfg(cfgJson: String) = agentRunner.saveConfig(cfgJson)
     @JavascriptInterface fun startAgent(goal: String, cfgJson: String): String = agentRunner.start(goal, cfgJson)
     @JavascriptInterface fun stopAgent(): String { agentRunner.stop(); return JSONObject().put("ok", true).toString() }

@@ -1,25 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Outer thin cyan ring -->
-    <path android:strokeColor="#6600E5FF" android:strokeWidth="1.2" android:fillColor="#00000000"
-        android:pathData="M54,21 A33,33 0 1,1 53.99,21 Z"/>
-    <!-- Tactical Gold & Red Accent Arcs -->
-    <path android:strokeColor="#FFB300" android:strokeWidth="2.2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M75.2,32.8 A30,30 0 0,1 81.4,66.2"/>
-    <path android:strokeColor="#FF3B30" android:strokeWidth="2.2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M32.8,75.2 A30,30 0 0,1 26.6,41.8"/>
-    <!-- Iconic 12-Segment Cyan Reactor Ring (r=24) -->
-    <path android:strokeColor="#00E5FF" android:strokeWidth="4.2" android:fillColor="#00000000"
-        android:pathData="M78,54 A24,24 0 0,1 76.5,62.2 M74.8,66 A24,24 0 0,1 69.4,72.4 M66,74.8 A24,24 0 0,1 58.2,77.6 M54,78 A24,24 0 0,1 45.8,76.5 M42,74.8 A24,24 0 0,1 35.6,69.4 M33.2,66 A24,24 0 0,1 30.4,58.2 M30,54 A24,24 0 0,1 31.5,45.8 M33.2,42 A24,24 0 0,1 38.6,35.6 M42,33.2 A24,24 0 0,1 49.8,30.4 M54,30 A24,24 0 0,1 62.2,31.5 M66,33.2 A24,24 0 0,1 72.4,38.6 M74.8,42 A24,24 0 0,1 77.6,49.8"/>
-    <!-- Inner Gold Segmented Ring (r=17.5) -->
-    <path android:strokeColor="#FFB300" android:strokeWidth="2.0" android:fillColor="#00000000"
-        android:pathData="M71.5,54 A17.5,17.5 0 0,1 66.4,66.4 M54,71.5 A17.5,17.5 0 0,1 41.6,66.4 M36.5,54 A17.5,17.5 0 0,1 41.6,41.6 M54,36.5 A17.5,17.5 0 0,1 66.4,41.6"/>
-    <!-- Glowing Core Circle & V Emblem -->
-    <path android:fillColor="#0B3B52" android:strokeColor="#00E5FF" android:strokeWidth="2.0"
-        android:pathData="M54,41.5 A12.5,12.5 0 1,1 53.99,41.5 Z"/>
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M48.5,49 L51.4,49 L54,56.5 L56.6,49 L59.5,49 L55.4,60 L52.6,60 Z"/>
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Top Brain Circuit -->
+    <path android:strokeColor="#00E5FF" android:strokeWidth="1.4" android:strokeLineCap="round"
+          android:pathData="M54,23L54,32 M53,24C49,24 47,26 47,29C47,31 49,33 52,33 M55,24C59,24 61,26 61,29C61,31 59,33 56,33"/>
+    <path android:strokeColor="#00E5FF" android:strokeWidth="1.1" android:strokeLineCap="round"
+          android:pathData="M45,27L38,27L35,24 M45,31L39,31L36,34 M63,27L70,27L73,24 M63,31L69,31L72,34"/>
+    <!-- 3D Metallic Silver + Cyan V -->
+    <path android:fillColor="#DCEBF2" android:pathData="M30,41L40,41L54,73L50,78z"/>
+    <path android:fillColor="#00B8E6" android:pathData="M34,41L41,41L53,68L49,73z"/>
+    <path android:fillColor="#00E5FF" android:pathData="M78,41L68,41L54,73L58,78z"/>
+    <path android:fillColor="#B9D8E6" android:pathData="M74,41L67,41L55,68L58,73z"/>
+    <!-- Orbit Swoosh Ring -->
+    <path android:strokeColor="#00E5FF" android:strokeWidth="2.4" android:strokeLineCap="round"
+          android:pathData="M28,60C32,72 68,69 80,50"/>
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.8" android:strokeWidth="1.0" android:strokeLineCap="round"
+          android:pathData="M62,62C70,58 76,54 80,50"/>
+    <!-- Bottom Flare Star -->
+    <path android:fillColor="#00E5FF" android:pathData="M54,82L55.6,85.4L59,87L55.6,88.6L54,92L52.4,88.6L49,87L52.4,85.4z"/>
 </vector>

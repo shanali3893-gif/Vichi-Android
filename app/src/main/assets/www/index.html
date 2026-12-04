@@ -1269,26 +1269,31 @@ Return ONLY valid JSON:
       memory.history = []; saveMemory(); logTerminal('Conversation memory reset kar di gayi hai.', 'warn');
     });
 
-    document.getElementById('btnTestDiag').addEventListener('click', async () => {
+    document.getElementById('btnTestDiag').addEventListener('click', async () => { /* DIAG_V5_READY */
       readSettingsFields();
       const box = document.getElementById('diagBox');
-      box.style.display = 'block';
-      box.innerHTML = 'Testing Bridge, Gemini API, and Urdu Voice...';
+      box.style.display = 'block'; box.innerHTML = 'Testing Native, TTS, Gemini, ElevenLabs...';
       const lines = [];
-      const bOk = await checkBridge();
-      lines.push(`1. Termux Bridge: ${bOk ? 'LIVE (OK)' : 'NOT RUNNING'}`);
-      if (bOk) {
-        const d = await deviceAction('diag');
-        lines.push(`2. Termux:API: ${d.torchAvailable && d.sttAvailable ? 'READY (Torch+Mic+TTS)' : 'MISSING (pkg install termux-api)'}`);
-      }
-      const urVoice = pickBestUrduVoice();
-      lines.push(`3. Browser Urdu Voice: ${urVoice ? urVoice.name : 'Not found'}`);
+      const a11yOk = window.VichiNative && VichiNative.isAccessibilityEnabled && VichiNative.isAccessibilityEnabled();
+      const urTts = window.VichiNative && VichiNative.hasUrduTts && VichiNative.hasUrduTts();
+      lines.push(`1. Native APK + A11y: ${window.VichiNative ? 'LIVE' : 'NO'} | Accessibility: ${a11yOk ? 'ON' : 'OFF'}`);
+      lines.push(`2. Urdu/Hindi TTS: ${urTts ? 'READY' : 'MISSING (Phone TTS mein Urdu pack lagayein)'}`);
+      if (window.VichiNative) VichiNative.ttsSpeak('وچی سسٹم ٹیسٹ مکمل ہے', 0.96, 0.92);
       if (config.geminiKey) {
         try {
-          const out = await callGeminiBrain('Salam');
-          lines.push(`4. Gemini Chat API: WORKING! (${out.display.slice(0, 32)}...)`);
-        } catch (e) { lines.push(`4. Gemini API ERROR: ${e.message}`); }
-      } else { lines.push('4. Gemini API: Offline Mode'); }
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(config.geminiKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply OK' }] }] })
+          });
+          if (r.ok) lines.push('3. Gemini API: WORKING (200 OK)');
+          else lines.push(`3. Gemini API ERROR: HTTP ${r.status} ${r.status === 503 ? '(Google server busy - auto-retry active)' : (r.status === 400 || r.status === 403 ? '(Invalid Key)' : '')}`);
+        } catch (e) { lines.push(`3. Gemini Network Error: ${e.message}`); }
+      } else lines.push('3. Gemini API: Not set');
+      if (config.elevenKey) {
+        try {
+          const er = await fetch('https://api.elevenlabs.io/v1/user', { headers: { 'xi-api-key': config.elevenKey } });
+          lines.push(`4. ElevenLabs API: ${er.ok ? 'WORKING (Key Valid)' : 'ERROR HTTP ' + er.status + (er.status === 401 ? ' (Invalid Key)' : '')}`);
+        } catch (e) { lines.push(`4. ElevenLabs Error: ${e.message}`); }
+      } else lines.push('4. ElevenLabs: Not set (Using Native TTS)');
       box.innerHTML = lines.map(l => escapeHtml(l)).join('<br>');
     });
 

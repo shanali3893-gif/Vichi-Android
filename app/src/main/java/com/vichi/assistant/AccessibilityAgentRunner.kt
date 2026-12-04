@@ -37,6 +37,25 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         VichiBubbleService.activeBubble?.hideConfirm()
     }
 
+    fun active(): Boolean = isRunning
+
+    fun awaitConfirmAndClick(q: String, target: String) {
+        val a11y = VichiAccessibilityService.instance ?: return
+        bridge.speakFromBg(q)
+        confirmLatch = CountDownLatch(1); confirmAnswer = false
+        VichiBubbleService.activeBubble?.showConfirm(q)
+        confirmLatch?.await(35, TimeUnit.SECONDS)
+        VichiBubbleService.activeBubble?.hideConfirm()
+        if (confirmAnswer && isRunning) {
+            val ok = a11y.clickByText(target)
+            bridge.logFromBg(if (ok) "Confirmed & executed!" else "Send button nahi mila.")
+            bridge.speakFromBg(if (ok) "بھیج دیا گیا ہے۔" else "بٹن نہیں ملا، خود دبا دیں۔")
+        } else {
+            bridge.logFromBg("Action cancel kar diya gaya.", "warn")
+            bridge.speakFromBg("ٹھیک ہے، منسوخ کر دیا ہے۔")
+        }
+    }
+
     fun onUserConfirm(yes: Boolean) {
         confirmAnswer = yes
         confirmLatch?.countDown()
@@ -50,9 +69,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
             bridge.speakFromBg("فون کنٹرول کے لیے پہلے وچی ایکسیسیبلٹی آن کریں۔")
             return JSONObject().put("ok", false).put("message", "Accessibility ON karein").toString()
         }
-        if (cfg.optString("geminiKey").isBlank() && cfg.optString("claudeKey").isBlank()) {
-            return JSONObject().put("ok", false).put("message", "Settings mein Gemini ya Claude API key daalein").toString()
-        }
+        // Dedicated agents work even offline; AI loop checks keys internally if needed
         stop()
         isRunning = true
         Thread { runLoop(goal, cfg) }.start()
@@ -81,6 +98,13 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         VichiBubbleService.activeBubble?.setBubbleState("AI", true)
         bridge.logFromBg("Background Agent shuru: $goal", "warn")
         try {
+            val curA11y = VichiAccessibilityService.instance
+            if (curA11y != null && DedicatedPhoneAgents.tryRun(goal, this, curA11y, bridge)) return
+            if (cfg.optString("geminiKey").isBlank() && cfg.optString("claudeKey").isBlank()) {
+                bridge.logFromBg("Complex task ke liye Settings mein Gemini ya Claude key daalein.", "warn")
+                bridge.speakFromBg("اس کام کے لیے سیٹنگز میں اے آئی کی ڈالیں۔")
+                return
+            }
             for (step in 1..10) {
                 if (!isRunning) break
                 val a11y = VichiAccessibilityService.instance ?: break
@@ -148,14 +172,23 @@ Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll
     private fun callAiRaw(prompt: String, cfg: JSONObject, jsonMode: Boolean): String? {
         val gKey = cfg.optString("geminiKey")
         if (gKey.isNotBlank()) {
-            try {
-                val model = cfg.optString("geminiModel", "gemini-3.5-flash-lite").ifBlank { "gemini-3.5-flash-lite" }
-                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                if (jsonMode) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-                val res = httpPost("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
-                val t = JSONObject(res).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                if (!t.isNullOrBlank()) return t
-            } catch (_: Exception) {}
+            val sel = cfg.optString("geminiModel", "gemini-3.5-flash-lite").ifBlank { "gemini-3.5-flash-lite" }
+            val models = listOf(sel, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
+            for (model in models) {
+                for (attempt in 0..1) {
+                    try {
+                        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                        if (jsonMode) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+                        val res = httpPost("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
+                        val jo = JSONObject(res)
+                        val code = jo.optJSONObject("error")?.optInt("code", 0) ?: 0
+                        if ((code == 503 || code == 429) && attempt == 0) { Thread.sleep(900); continue }
+                        val t = jo.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                        if (!t.isNullOrBlank()) return t
+                        break
+                    } catch (_: Exception) { break }
+                }
+            }
         }
         val cKey = cfg.optString("claudeKey")
         if (cKey.isNotBlank()) {
