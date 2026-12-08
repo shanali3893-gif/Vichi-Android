@@ -21,6 +21,7 @@ class VichiBridge(private val activity: MainActivity) {
     private val storageSec = StorageSecurityManager(activity)
     private val mediaEditor = MediaEditorEngine(activity)
     private val reminders = ReminderEngine(activity)
+    private val handTracker by lazy { VichiHandTracker(activity) }
     private val agentRunner by lazy { AccessibilityAgentRunner(activity, this) }
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -310,6 +311,11 @@ class VichiBridge(private val activity: MainActivity) {
     fun speakFromBg(text: String) { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "vichi_bg_${System.currentTimeMillis()}") }
     fun logFromBg(msg: String, type: String = "vichi") { activity.evalJs("window.logTerminal && window.logTerminal(${JSONObject.quote(msg)}, ${JSONObject.quote(type)});") }
 
-    fun shutdown() { tts?.stop(); tts?.shutdown() }
+    @JavascriptInterface fun startHandTrack(): String = handTracker.start()
+    @JavascriptInterface fun stopHandTrack() = handTracker.stop()
+    @JavascriptInterface fun isHandModelReady(): Boolean = handTracker.isModelReady()
+
+    fun shutdown() {
+        try { handTracker.shutdown() } catch (_: Exception) {} tts?.stop(); tts?.shutdown() }
     private fun err(msg: String) = JSONObject().put("ok", false).put("message", msg).toString()
 }
