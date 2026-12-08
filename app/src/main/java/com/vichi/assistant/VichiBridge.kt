@@ -316,6 +316,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun isHandModelReady(): Boolean = handTracker.isModelReady()
 
     fun shutdown() {
-        try { handTracker.shutdown() } catch (_: Exception) {} tts?.stop(); tts?.shutdown() }
+        try { handTracker.shutdown() } catch (_: Exception) {}
+        tts?.stop(); tts?.shutdown() }
     private fun err(msg: String) = JSONObject().put("ok", false).put("message", msg).toString()
 }
