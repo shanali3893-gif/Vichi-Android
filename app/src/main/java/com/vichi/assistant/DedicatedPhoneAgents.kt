@@ -29,7 +29,7 @@ object DedicatedPhoneAgents {
             else -> "com.instagram.android"
         }
         val tab = if (pkg.contains("youtube")) "Shorts" else "Reels"
-        val secMatch = Regex("(\d+)\s*(?:sec|second|s\b)", RegexOption.IGNORE_CASE).find(l)
+        val secMatch = Regex("(\\d+)\\s*(?:sec|second|s\\b)", RegexOption.IGNORE_CASE).find(l)
         val watchSec = (secMatch?.groupValues?.get(1)?.toIntOrNull() ?: 14).coerceIn(4, 45)
         bridge.logFromBg("Reels Agent: $tab khol kar har reel ($watchSec s) ke baad scroll karega.", "warn")
         bridge.openApp(pkg, tab)
@@ -59,14 +59,14 @@ object DedicatedPhoneAgents {
 
     private fun parseWhatsApp(goal: String): Pair<String, String>? {
         var s = goal.trim()
-        s = s.replace(Regex("(?i)^.*?(whatsapp|واٹس ایپ)\s*"), "")
-        s = s.replace(Regex("(?i)^(open|launch|kholo|khol|krke|karke|kar\s*ke|par|pe|mein|me|aur|\s)+"), "")
-        val msgSplit = Regex("(?i)\b(?:msg|message)\s*(?:bhejo|send\s*k[ae]?ro|k[ae]?ro|likho|likh\s*do|bhej\s*do)?\s*(?:ke|ki|:)?\s*").split(s, 2)
+        s = s.replace(Regex("(?i)^.*?(whatsapp|واٹس ایپ)\\s*"), "")
+        s = s.replace(Regex("(?i)^(open|launch|kholo|khol|krke|karke|kar\\s*ke|par|pe|mein|me|aur|\\s)+"), "")
+        val msgSplit = Regex("(?i)\\b(?:msg|message)\\s*(?:bhejo|send\\s*k[ae]?ro|k[ae]?ro|likho|likh\\s*do|bhej\\s*do)?\\s*(?:ke|ki|:)?\\s*").split(s, 2)
         if (msgSplit.size == 2) {
             val left = msgSplit[0].trim(); val afterMsg = msgSplit[1].trim()
-            val contact = left.split(Regex("(?i)\s+(?:ki\s+chat|ko|ka|par|pe|se)\b"), 2)[0]
-                .replace(Regex("(?i)\b(khol|kholo|open|use|usay|unko|krke|karke)\b"), "").trim()
-            val msg = if (afterMsg.isNotBlank()) afterMsg else left.split(Regex("(?i)\s+ko\s+"), 2).getOrNull(1)?.trim() ?: ""
+            val contact = left.split(Regex("(?i)\\s+(?:ki\\s+chat|ko|ka|par|pe|se)\\b"), 2)[0]
+                .replace(Regex("(?i)\\b(khol|kholo|open|use|usay|unko|krke|karke)\\b"), "").trim()
+            val msg = if (afterMsg.isNotBlank()) afterMsg else left.split(Regex("(?i)\\s+ko\\s+"), 2).getOrNull(1)?.trim() ?: ""
             if (contact.isNotBlank() && msg.isNotBlank()) return contact to msg
         }
         return null
