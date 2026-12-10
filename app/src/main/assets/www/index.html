@@ -1279,7 +1279,7 @@ Return ONLY valid JSON:
       const urTts = window.VichiNative && VichiNative.hasUrduTts && VichiNative.hasUrduTts();
       lines.push(`1. Native APK + A11y: ${window.VichiNative ? 'LIVE' : 'NO'} | Accessibility: ${a11yOk ? 'ON' : 'OFF'}`);
       lines.push(`2. Urdu/Hindi TTS: ${urTts ? 'READY' : 'MISSING (Phone TTS mein Urdu pack lagayein)'}`);
-      if (window.VichiNative) VichiNative.ttsSpeak('وچی سسٹم ٹیسٹ مکمل ہے', 0.96, 0.92);
+      if (window.VichiNative && !(config.elevenKey && config.elevenVoice)) VichiNative.ttsSpeak('وچی سسٹم ٹیسٹ مکمل ہے', 0.96, 0.92);
       if (config.geminiKey) {
         try {
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(config.geminiKey)}`, {
@@ -1291,8 +1291,22 @@ Return ONLY valid JSON:
       } else lines.push('3. Gemini API: Not set');
       if (config.elevenKey) {
         try {
-          const er = await fetch('https://api.elevenlabs.io/v1/user', { headers: { 'xi-api-key': config.elevenKey } });
-          lines.push(`4. ElevenLabs API: ${er.ok ? 'WORKING (Key Valid)' : 'ERROR HTTP ' + er.status + (er.status === 401 ? ' (Invalid Key)' : '')}`);
+          const vid = (config.elevenVoice || '').trim();
+          if (!vid) { lines.push('4. ElevenLabs: Voice ID khali hai!'); }
+          else {
+            const er = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(vid), {
+              method: 'POST', headers: { 'xi-api-key': config.elevenKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+              body: JSON.stringify({ text: 'السلام علیکم، میں وچی ہوں۔', model_id: 'eleven_multilingual_v2' })
+            });
+            if (er.ok) {
+              const u = URL.createObjectURL(await er.blob());
+              new Audio(u).play().catch(() => {});
+              lines.push('4. ElevenLabs Voice ID: WORKING & PLAYING!');
+            } else {
+              let msg = ''; try { msg = (await er.text()).slice(0, 90); } catch {}
+              lines.push(`4. ElevenLabs Voice Error HTTP ${er.status}: ${msg}`);
+            }
+          }
         } catch (e) { lines.push(`4. ElevenLabs Error: ${e.message}`); }
       } else lines.push('4. ElevenLabs: Not set (Using Native TTS)');
       box.innerHTML = lines.map(l => escapeHtml(l)).join('<br>');

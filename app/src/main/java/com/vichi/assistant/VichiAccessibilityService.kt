@@ -80,7 +80,7 @@ class VichiAccessibilityService : AccessibilityService() {
                 val txt = m.text?.toString()?.trim()?.lowercase() ?: ""
                 val cls = m.className?.toString() ?: ""
                 when {
-                    m.isEditable -> 3
+                    m.isEditable -> 4
                     txt == q && !cls.endsWith("ImageView") -> 0
                     !cls.endsWith("ImageView") -> 1
                     else -> 2
@@ -132,7 +132,7 @@ class VichiAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         var target: AccessibilityNodeInfo? = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (target == null || !target.isEditable) {
-            target = findEditable(root, targetHint?.lowercase()?.takeIf { it.isNotBlank() })
+            target = findEditable(root, targetHint?.lowercase()?.takeIf { it.isNotBlank() }) ?: findEditable(root, null)
         }
         if (target == null) return false
         target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)

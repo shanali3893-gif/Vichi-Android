@@ -205,6 +205,7 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun isAccessibilityEnabled(): Boolean = VichiAccessibilityService.instance != null
     @JavascriptInterface fun openAccessibilitySettings() { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    @JavascriptInterface fun listGames(): String = AppFinder.listGames(activity)
     @JavascriptInterface fun findApps(query: String): String = AppFinder.toJson(AppFinder.search(activity, query, 5))
     @JavascriptInterface fun isWakeRunning(): Boolean = VichiWakeService.isRunning
     @JavascriptInterface fun setSttLang(l: String) { activity.getSharedPreferences("vichi_prefs", android.content.Context.MODE_PRIVATE).edit().putString("stt_lang", l).apply() }
@@ -295,6 +296,11 @@ class VichiBridge(private val activity: MainActivity) {
         val l = cmd.lowercase().trim()
         if (Regex("(torch|flash).*(on|jalao)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("on"); speakFromBg("ٹارچ آن کر دی ہے۔"); return }
         if (Regex("(torch|flash).*(off|band)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("off"); speakFromBg("ٹارچ بند کر دی ہے۔"); return }
+        if (Regex("(lock\\s*screen|screen\\s*lock|screen\\s*band|phone\\s*lock|لاکر|اسکرین لاک)", RegexOption.IGNORE_CASE).containsMatchIn(l)) {
+            val ok = VichiAccessibilityService.instance?.runGlobal("lock") ?: false
+            if (ok) speakFromBg("اسکرین لاک کر دی ہے۔") else { openAccessibilitySettings(); speakFromBg("اسکرین لاک کرنے کے لیے ایکسیسیبلٹی آن کریں۔") }
+            return
+        }
         val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
                       Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (isAgent) {

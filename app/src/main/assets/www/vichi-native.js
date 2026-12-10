@@ -66,18 +66,43 @@
     }, true);
   });
 
-  // 3. Native Android TTS Hook /* NATIVE_TTS_ALWAYS_V1 */
-  const origSpeak = window.speak;
+  // 3. Native & ElevenLabs TTS Hook /* ELEVEN_AUTO_V2 */
+  async function playElevenDirect(text, key, voiceId) {
+    const url = 'https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId.trim());
+    const call = (modelId) => fetch(url, {
+      method: 'POST',
+      headers: { 'xi-api-key': key.trim(), 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: modelId, voice_settings: { stability: 0.52, similarity_boost: 0.80 } })
+    });
+    let r = await call('eleven_multilingual_v2');
+    if (r.status === 400 || r.status === 422) r = await call('eleven_flash_v2_5');
+    if (!r.ok) {
+      let detail = ''; try { detail = (await r.text()).slice(0, 90); } catch {}
+      throw new Error('HTTP ' + r.status + ' ' + detail);
+    }
+    const blob = await r.blob();
+    const aUrl = URL.createObjectURL(blob);
+    return await new Promise((resolve) => {
+      const a = new Audio(aUrl);
+      a.onended = () => { URL.revokeObjectURL(aUrl); resolve(true); };
+      a.onerror = () => { URL.revokeObjectURL(aUrl); resolve(false); };
+      a.play().catch(() => { URL.revokeObjectURL(aUrl); resolve(false); });
+    });
+  }
+
   window.speak = async function (taggedUrdu, emo) {
     const cfg = getCfg();
-    if (cfg.voiceEngine === 'elevenlabs' && cfg.elevenKey && cfg.elevenVoice && navigator.onLine) {
-      return origSpeak.call(this, taggedUrdu, emo);
-    }
     const plain = String(taggedUrdu || '').replace(/\[(calm|warm|empathetic|curious|cheerful|serious|soft)\]/gi, '').replace(/\s+/g, ' ').trim();
     if (!plain) return;
-    if (VichiNative.hasUrduTts && !VichiNative.hasUrduTts() && !window.__urduWarned) {
-      window.__urduWarned = true;
-      log('Note: Phone TTS mein Urdu/Hindi voice missing hai, Phone Settings -> Text-to-speech mein download karein.', 'warn');
+    if ((cfg.voiceEngine === 'elevenlabs' || cfg.voiceEngine === 'auto') && cfg.elevenKey && cfg.elevenVoice && navigator.onLine) {
+      try {
+        if (await playElevenDirect(plain, cfg.elevenKey, cfg.elevenVoice)) return;
+      } catch (e) {
+        if (!window.__elevenWarned) {
+          window.__elevenWarned = true;
+          log('ElevenLabs Voice ID issue (' + e.message + ') - system voice chal rahi hai.', 'warn');
+        }
+      }
     }
     VichiNative.ttsSpeak(plain, 0.96, 0.92);
   };
@@ -151,6 +176,44 @@
     return now + 60000;
   }
 
+  let pendingGamePick = null;
+  const prevRunNative = window.runCommand;
+  window.runCommand = async function (raw) {
+    const cmd = (raw || '').trim();
+    if (!cmd) return;
+    const l = cmd.toLowerCase();
+    if (pendingGamePick && pendingGamePick.length) {
+      const list = pendingGamePick; pendingGamePick = null;
+      const numM = l.match(/\b(\d+|pehli|first|1st|doosri|second|2nd|teesri|third|3rd)\b/);
+      let hit = null;
+      if (numM) {
+        const idx = /pehli|first|1st/.test(numM[1]) ? 0 : (/doosri|second|2nd/.test(numM[1]) ? 1 : (/teesri|third|3rd/.test(numM[1]) ? 2 : parseInt(numM[1], 10) - 1));
+        if (list[idx]) hit = list[idx];
+      }
+      if (!hit) hit = list.find(g => g.label.toLowerCase().includes(l) || l.includes(g.label.toLowerCase()));
+      if (hit) {
+        log('> ' + cmd, 'user'); VichiNative.openApp(hit.pkg, hit.label);
+        return say('[warm] ' + hit.label + ' کھول رہا ہوں۔', 'warm');
+      }
+    }
+    if (/\b(lock\s*screen|screen\s*lock|phone\s*lock|screen\s*band)\b|اسکرین لاک/i.test(l)) {
+      log('> ' + cmd, 'user');
+      if (!VichiNative.isAccessibilityEnabled()) { VichiNative.openAccessibilitySettings(); return say('[serious] اسکرین لاک کے لیے ایکسیسیبلٹی آن کریں۔', 'serious'); }
+      const r = JSON.parse(VichiNative.a11yGlobal('lock'));
+      log(r.ok ? 'Screen lock kar di.' : 'Lock failed (Android 9+ zaroori hai).');
+      return say(r.ok ? '[calm] اسکرین لاک کر دی ہے۔' : '[serious] اسکرین لاک نہیں ہو سکی۔', 'calm');
+    }
+    if (/(game\s*khel|play\s*game|games?\s*dikhao|kaun\s*si\s*game|koi\s*game)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const games = JSON.parse(VichiNative.listGames ? VichiNative.listGames() : '[]');
+      if (!games.length) { log('Phone mein koi installed game nahi mili.', 'warn'); return say('[calm] آپ کے فون میں کوئی گیم انسٹال نہیں ملی۔', 'calm'); }
+      pendingGamePick = games;
+      const names = games.slice(0, 6).map((g, i) => (i + 1) + '. ' + g.label).join(', ');
+      log('Installed Games: ' + names, 'vichi');
+      return say('[curious] آپ کے فون میں یہ گیمز ہیں: ' + games.slice(0, 5).map(g => g.label).join('، ') + '۔ بتائیے کون سی کھولوں؟', 'curious');
+    }
+    return prevRunNative(cmd);
+  };
   // 5. V.I.C.H.I v4 Master Command Router
   const origRun = window.runCommand;
   window.runCommand = async function (raw) {

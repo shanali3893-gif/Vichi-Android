@@ -107,6 +107,24 @@ object AppFinder {
         return pm.getLaunchIntentForPackage(top.pkg)
     }
 
+    @Suppress("DEPRECATION")
+    fun listGames(ctx: Context): String {
+        val pm = ctx.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val seen = HashSet<String>(); val arr = JSONArray()
+        val rx = Regex("(pubg|bgmi|free\\s*fire|ludo|clash|cod|call of duty|minecraft|roblox|subway|candy|temple|efootball|fifa|carrom|8 ball|pool|chess|cricket|gta|asphalt|mobile legends|brawl|among us|game)", RegexOption.IGNORE_CASE)
+        for (ri in pm.queryIntentActivities(main, 0)) {
+            val ai = ri.activityInfo.applicationInfo ?: continue
+            val pkg = ri.activityInfo.packageName
+            if (!seen.add(pkg) || pkg == ctx.packageName) continue
+            val label = ri.loadLabel(pm).toString()
+            val isGame = (android.os.Build.VERSION.SDK_INT >= 26 && ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME) ||
+                ((ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0) || rx.containsMatchIn(label) || rx.containsMatchIn(pkg)
+            if (isGame) arr.put(JSONObject().put("label", label).put("pkg", pkg))
+        }
+        return arr.toString()
+    }
+
     fun toJson(hits: List<Hit>): String {
         val arr = JSONArray()
         for (h in hits) arr.put(JSONObject().put("label", h.label).put("pkg", h.pkg).put("score", h.score))

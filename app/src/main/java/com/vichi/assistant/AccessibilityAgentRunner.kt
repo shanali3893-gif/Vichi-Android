@@ -116,6 +116,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/10.
 Previous actions: ${hist.takeLast(4).joinToString(" -> ")}
 Screen JSON: $screen
+${AppPlaybooks.guideFor(screen)}
 Rules:
 1) If goal needs opening an app and current package is NOT that app, return action="open_app" with target="app name".
 2) On WhatsApp: tap contact name text (not avatar), type message into message box, then ALWAYS return action="confirm_send" before clicking Send!

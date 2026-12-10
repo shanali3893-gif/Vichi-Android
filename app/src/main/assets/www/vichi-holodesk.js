@@ -9,7 +9,7 @@
   let active = false, mode = 'sword1', pts = S.makePoints('sword1');
   let rotX = 0.2, rotY = 0, targetRotX = 0.2, targetRotY = 0, scale = 1, targetScale = 1;
   let posX = window.innerWidth / 2, posY = window.innerHeight / 2, targetPosX = posX, targetPosY = posY;
-  let camStream = null, hands = null, mpReady = false, mpBusy = false, lastMpMs = 0, nativeOk = false;
+  let latestLm = null, camStream = null, hands = null, mpReady = false, mpBusy = false, lastMpMs = 0, nativeOk = false;
   let fingerBuf = [], punchArmed = false, reactorCharge = 0, smokeAlpha = 0, postBlastUntil = 0;
   let triArmed = false, sphereUnlocked = false, sphereGrow = 1, slashes = [], tipTrail = [], lastSlashMs = 0;
   let statusNote = 'STARTING AI TRACKER...';
@@ -45,6 +45,7 @@
 
   function processLandmarks(lm) {
     if (!active || !lm || lm.length < 21) return;
+    latestLm = lm;
     const ax = mode === 'sword1' ? lm[8].x * 0.55 + lm[9].x * 0.45 : lm[0].x * 0.35 + lm[9].x * 0.65;
     const ay = mode === 'sword1' ? lm[8].y * 0.55 + lm[9].y * 0.45 : lm[0].y * 0.35 + lm[9].y * 0.65;
     const nx = Math.max(0.06, Math.min(0.94, 0.5 + (0.5 - ax) * 1.25));
@@ -92,7 +93,7 @@
   window.__onNativeHand = function (arr) {
     if (!active) return;
     if (!nativeOk) { nativeOk = true; statusNote = 'OFFLINE AI ACTIVE'; stopWebCam(); }
-    if (!arr || arr.length < 42) return;
+    if (!arr || arr.length < 42) { latestLm = null; return; }
     const lm = []; for (let i = 0; i < 42; i += 2) lm.push({ x: arr[i], y: arr[i + 1] });
     processLandmarks(lm);
   };
@@ -111,7 +112,7 @@
         try {
           hands = new window.Hands({ locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/' + f });
           hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.55 });
-          hands.onResults(res => { mpBusy = false; const lm = res.multiHandLandmarks && res.multiHandLandmarks[0]; if (lm && !nativeOk) processLandmarks(lm); });
+          hands.onResults(res => { mpBusy = false; const lm = res.multiHandLandmarks && res.multiHandLandmarks[0]; if (lm && !nativeOk) processLandmarks(lm); else if (!lm && !nativeOk) latestLm = null; });
           mpReady = true; statusNote = 'ONLINE AI ACTIVE';
         } catch {}
       };
@@ -131,12 +132,20 @@
   }
 
   function stopHolo() {
-    active = false; window.__holoActive = false; hc.style.display = 'none';
+    active = false; window.__holoActive = false; latestLm = null; hc.style.display = 'none';
     const b = document.getElementById('btnHolo'); if (b) { b.textContent = 'HOLODESK'; b.classList.remove('active'); }
     try { window.VichiNative && VichiNative.stopHandTrack && VichiNative.stopHandTrack(); } catch {}
     stopWebCam();
   }
 
+  function drawHandSkeleton(lm) {
+    if (!lm) return;
+    const links = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+    ctx.strokeStyle = punchArmed ? 'rgba(255,179,0,0.8)' : 'rgba(0,229,255,0.65)'; ctx.lineWidth = 2.2; ctx.beginPath();
+    links.forEach(([a, b]) => { ctx.moveTo((1 - lm[a].x) * hc.width, lm[a].y * hc.height); ctx.lineTo((1 - lm[b].x) * hc.width, lm[b].y * hc.height); });
+    ctx.stroke(); ctx.fillStyle = '#ffb300';
+    [4, 8, 12, 16, 20].forEach(i => { ctx.beginPath(); ctx.arc((1 - lm[i].x) * hc.width, lm[i].y * hc.height, 4.5, 0, Math.PI * 2); ctx.fill(); });
+  }
   function loop(now) {
     if (!active) return;
     if (mpBusy && now - lastMpMs > 1800) mpBusy = false;
@@ -152,6 +161,7 @@
     ctx.clearRect(0, 0, hc.width, hc.height);
     const R = Math.min(hc.width, hc.height) * 0.25 * scale;
     S.drawShape(ctx, mode, pts, rotX, rotY, posX, posY, R, now, { charge: reactorCharge, slashes, grow: sphereGrow });
+    drawHandSkeleton(latestLm);
 
     if (smokeAlpha > 0.01) {
       const sg = ctx.createRadialGradient(posX, posY, 10, posX, posY, Math.max(hc.width, hc.height) * 0.9);
