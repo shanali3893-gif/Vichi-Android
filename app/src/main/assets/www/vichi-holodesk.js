@@ -126,7 +126,7 @@
     posX = targetPosX = hc.width / 2; posY = targetPosY = hc.height / 2; hc.style.display = 'block';
     const b = document.getElementById('btnHolo'); if (b) { b.textContent = 'HOLO: ON'; b.classList.add('active'); }
     const st = window.VichiNative && VichiNative.startHandTrack ? VichiNative.startHandTrack() : 'none';
-    if (st === 'none' || st === 'downloading' || st === 'need_perm') startOnlineWeb();
+    if (st === 'none' || st === 'need_perm') startOnlineWeb();
     requestAnimationFrame(loop);
   }
 
@@ -139,7 +139,8 @@
 
   function loop(now) {
     if (!active) return;
-    if (!nativeOk && mpReady && hands && camStream && vid.readyState >= 2 && !mpBusy && now - lastMpMs > 70) {
+    if (mpBusy && now - lastMpMs > 1800) mpBusy = false;
+      if (!nativeOk && mpReady && hands && camStream && vid.readyState >= 2 && !mpBusy && now - lastMpMs > 70) {
       lastMpMs = now; mpBusy = true; hands.send({ image: vid }).catch(() => { mpBusy = false; });
     }
     posX += (targetPosX - posX) * 0.32; posY += (targetPosY - posY) * 0.32;
@@ -158,7 +159,7 @@
       ctx.fillStyle = sg; ctx.fillRect(0, 0, hc.width, hc.height); smokeAlpha *= 0.90;
     }
     ctx.fillStyle = punchArmed ? '#ffb300' : '#00e5ff'; ctx.font = '600 11px Orbitron, monospace'; ctx.textAlign = 'center';
-    ctx.fillText((S.LABELS[mode] || mode) + ' // ' + statusNote, hc.width / 2, hc.height * 0.88);
+    ctx.fillText((S.LABELS[mode] || mode) + ' // ' + statusNote, hc.width / 2, hc.height * 0.21);
     requestAnimationFrame(loop);
   }
 

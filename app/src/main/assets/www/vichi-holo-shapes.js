@@ -4,7 +4,7 @@
   const LABELS = {
     reactor:        '0 FINGERS // ARC REACTOR CHARGING',
     reactor_shield: 'BLAST SHIELD // ARC REACTOR SPHERE',
-    sword1:         '1 FINGER // ANIME SWORD (CROSS & HORIZ SLASH)',
+    sword1:         '1 FINGER // ELUCIDATOR SWORD',
     swords:         '2 FINGERS // FLYING MINI SWORDS',
     sphere:         '3 FINGERS // HOLO SPHERE'
   };
@@ -34,20 +34,64 @@
   }
 
   function drawAnimeSword(ctx, cx, cy, R, now, slashes) {
-    const fy = cy + Math.sin(now * 0.0042) * 9, tilt = Math.sin(now * 0.0022) * 0.08;
+    const fy = cy + Math.sin(now * 0.0038) * 8, tilt = Math.sin(now * 0.002) * 0.07;
+    const L = R * 1.42;
     ctx.save(); ctx.translate(cx, fy); ctx.rotate(tilt);
-    const L = R * 1.18;
-    ctx.shadowBlur = 18; ctx.shadowColor = '#00e5ff';
-    ctx.fillStyle = '#e6fbff';
-    ctx.beginPath(); ctx.moveTo(0, -L * 0.80); ctx.lineTo(L * 0.08, L * 0.25); ctx.lineTo(-L * 0.08, L * 0.25); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2.2; ctx.stroke();
-    ctx.fillStyle = '#ffb300'; ctx.fillRect(-L * 0.23, L * 0.24, L * 0.46, L * 0.06);
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(-L * 0.04, L * 0.30, L * 0.08, L * 0.23);
+
+    // Subtle floating aura motes
     for (let s = 0; s < 6; s++) {
-      const a = now * 0.004 + s * 1.05, rx = Math.cos(a) * L * 0.28, ry = -L * 0.25 + Math.sin(a * 1.7) * L * 0.35;
-      ctx.fillStyle = s % 2 ? '#ffb300' : '#00e5ff'; ctx.beginPath(); ctx.arc(rx, ry, 2.2, 0, Math.PI * 2); ctx.fill();
+      const a = now * 0.0035 + s * 1.05;
+      ctx.fillStyle = s % 2 ? '#ffb300' : '#00e5ff';
+      ctx.beginPath(); ctx.arc(Math.cos(a) * L * 0.22, -L * 0.05 + Math.sin(a * 1.5) * L * 0.45, 2, 0, Math.PI * 2); ctx.fill();
     }
+
+    ctx.shadowBlur = 16; ctx.shadowColor = '#00e5ff';
+    // 1. Pommel + Grip (top)
+    ctx.fillStyle = '#dff8ff';
+    ctx.beginPath(); ctx.moveTo(0, -L * 0.68); ctx.lineTo(L * 0.055, -L * 0.64); ctx.lineTo(L * 0.04, -L * 0.60);
+    ctx.lineTo(-L * 0.04, -L * 0.60); ctx.lineTo(-L * 0.055, -L * 0.64); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#12212e'; ctx.fillRect(-L * 0.025, -L * 0.60, L * 0.05, L * 0.20);
+    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.2; ctx.strokeRect(-L * 0.025, -L * 0.60, L * 0.05, L * 0.20);
+
+    // 2. Asymmetric Elucidator Guard + Cyan Core
+    ctx.fillStyle = '#0b1824'; ctx.strokeStyle = '#dff8ff'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.22, -L * 0.37); ctx.lineTo(-L * 0.04, -L * 0.39); ctx.lineTo(0, -L * 0.41);
+    ctx.lineTo(L * 0.05, -L * 0.38); ctx.lineTo(L * 0.05, -L * 0.31); ctx.lineTo(L * 0.14, -L * 0.31);
+    ctx.lineTo(L * 0.15, -L * 0.24); ctx.lineTo(L * 0.08, -L * 0.24); ctx.lineTo(L * 0.06, -L * 0.28);
+    ctx.lineTo(-L * 0.06, -L * 0.28); ctx.lineTo(-L * 0.15, -L * 0.24); ctx.lineTo(-L * 0.15, -L * 0.30);
+    ctx.lineTo(-L * 0.09, -L * 0.30); ctx.lineTo(-L * 0.12, -L * 0.35); ctx.lineTo(-L * 0.20, -L * 0.35);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Guard glowing cyan cross-ring
+    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, -L * 0.355, L * 0.028, 0, Math.PI * 2); ctx.stroke();
+
+    // 3. Long Obsidian + Silver-Edged Blade (pointing downward like Elucidator)
+    ctx.fillStyle = '#08131d'; ctx.strokeStyle = '#e2f9ff'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.075, -L * 0.26); ctx.lineTo(L * 0.075, -L * 0.26);
+    ctx.lineTo(L * 0.070, L * 0.44); ctx.lineTo(0, L * 0.62); ctx.lineTo(-L * 0.070, L * 0.44);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Inner cyan fuller + diagonal sheen
+    ctx.strokeStyle = 'rgba(0,229,255,0.55)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, -L * 0.22); ctx.lineTo(0, L * 0.46); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,229,255,0.16)';
+    ctx.beginPath(); ctx.moveTo(-L * 0.065, -L * 0.05); ctx.lineTo(L * 0.065, L * 0.08);
+    ctx.lineTo(L * 0.065, L * 0.17); ctx.lineTo(-L * 0.065, L * 0.04); ctx.closePath(); ctx.fill();
+
+    // 4. Maltese Cross Emblem near tip
+    const cyM = L * 0.44, cs = L * 0.036;
+    ctx.fillStyle = '#e6fbff';
+    ctx.beginPath();
+    ctx.moveTo(-cs * 0.45, cyM - cs); ctx.lineTo(cs * 0.45, cyM - cs); ctx.lineTo(cs * 0.22, cyM);
+    ctx.lineTo(cs, cyM - cs * 0.45); ctx.lineTo(cs, cyM + cs * 0.45); ctx.lineTo(0, cyM + cs * 0.22);
+    ctx.lineTo(cs * 0.45, cyM + cs); ctx.lineTo(-cs * 0.45, cyM + cs); ctx.lineTo(-cs * 0.22, cyM);
+    ctx.lineTo(-cs, cyM + cs * 0.45); ctx.lineTo(-cs, cyM - cs * 0.45); ctx.lineTo(0, cyM - cs * 0.22);
+    ctx.closePath(); ctx.fill();
     ctx.restore();
+
     slashes.forEach(sl => {
       ctx.save(); ctx.globalAlpha = sl.life; ctx.strokeStyle = '#ecfcff'; ctx.shadowBlur = 24; ctx.shadowColor = '#00e5ff';
       ctx.lineWidth = 6.5 * sl.life + 1;
@@ -88,7 +132,7 @@
       const p = pts[k]; let px = p.x, py = p.y, pz = p.z;
       if (mode === 'swords') {
         const a = (k / 48) * Math.PI * 2 + now * 0.0024;
-        const rad = 0.54 + (k % 3) * 0.22 + Math.sin(now * 0.0055 + k) * 0.24;
+        const rad = 0.54 + (k % 3) * 0.22 + Math.sin(now * 0.005 + k) * 0.24;
         px = Math.cos(a) * rad; pz = Math.sin(a) * rad + Math.cos(now * 0.004 + k) * 0.18; py = Math.sin(a * 2 + k + now * 0.003) * 0.30;
       } else if (mode === 'sphere') {
         const pulse = 1 + Math.sin(now * 0.0045 + k * 0.25) * 0.05;

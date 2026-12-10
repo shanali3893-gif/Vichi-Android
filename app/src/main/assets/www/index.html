@@ -1123,7 +1123,7 @@ Return ONLY valid JSON:
 
     let lastFrameTime = performance.now(), frameCount = 0;
     function renderHUD(now) {
-      if (window.__holoActive) { requestAnimationFrame(renderHUD); return; }
+      if (window.__holoActive) { ctx.clearRect(0, 0, W, H); requestAnimationFrame(renderHUD); return; }
       const dt = (now - lastFrameTime) / 1000; frameCount++;
       if (dt >= 0.5) { document.getElementById('fpsLabel').textContent = `${Math.round(frameCount / dt)} FPS`; frameCount = 0; lastFrameTime = now; }
       const t = (now / 1000) * currentProtocol.speed;
