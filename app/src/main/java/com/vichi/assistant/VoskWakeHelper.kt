@@ -23,15 +23,22 @@ object VoskWakeHelper {
                 instanceFollowRedirects = true; connectTimeout = 20000; readTimeout = 180000
             }
             if (conn.responseCode !in 200..299) return null
-            val total = conn.contentLengthLong.coerceAtLeast(1L); val buf = ByteArray(16384); var got = 0L; var lastP = -1
+            val cl = conn.contentLengthLong; val total = if (cl > 100000L) cl else 41_205_000L
+            val buf = ByteArray(16384); var got = 0L; var lastP = -1; var lastTs = 0L
             conn.inputStream.use { inp -> FileOutputStream(zipFile).use { out ->
                 while (true) {
                     val n = inp.read(buf); if (n == -1) break
                     out.write(buf, 0, n); got += n
-                    val pct = ((got * 100) / total).toInt().coerceIn(0, 100)
-                    if (pct >= lastP + 20) { lastP = pct; onStatus("Wake model download: $pct%") }
+                    val now = System.currentTimeMillis()
+                    val pct = ((got * 100) / total).toInt().coerceIn(0, 99)
+                    if (pct >= lastP + 5 || now - lastTs >= 700L) {
+                        lastP = pct; lastTs = now
+                        val mb = String.format(java.util.Locale.US, "%.1f", got / 1048576.0)
+                        onStatus("WAKE_DL:$pct:Wake Model: $pct% (${mb}MB)")
+                    }
                 }
             } }
+            onStatus("WAKE_DL:100:Wake Model: 100% (Extracting...)")
 
             onStatus("Wake model extract ho raha hai...")
             val tmpDir = File(ctx.filesDir, "vosk-model-tmp").apply { deleteRecursively(); mkdirs() }

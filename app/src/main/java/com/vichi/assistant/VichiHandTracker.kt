@@ -81,7 +81,22 @@ class VichiHandTracker(private val activity: MainActivity) {
             instanceFollowRedirects = true; connectTimeout = 20000; readTimeout = 120000
         }
         if (c.responseCode !in 200..299) false else {
-            c.inputStream.use { inp -> FileOutputStream(tmp).use { out -> inp.copyTo(out) } }
+            val cl = c.contentLengthLong; val tot = if (cl > 100000L) cl else 7_800_000L
+            val buf = ByteArray(16384); var got = 0L; var lastP = -1; var lastTs = 0L
+            c.inputStream.use { inp -> FileOutputStream(tmp).use { out ->
+                while (true) {
+                    val n = inp.read(buf); if (n == -1) break
+                    out.write(buf, 0, n); got += n
+                    val now = System.currentTimeMillis(); val pct = ((got * 100) / tot).toInt().coerceIn(0, 99)
+                    if (pct >= lastP + 5 || now - lastTs >= 650L) {
+                        lastP = pct; lastTs = now
+                        val mb = String.format(Locale.US, "%.1f", got / 1048576.0)
+                        notifyState("MODEL DL: $pct% (${mb}MB)")
+                        activity.evalJs("window.__onLiveProgress && window.__onLiveProgress('HOLO', $pct, 'Holo Hand Model: $pct% (${mb}MB)');")
+                    }
+                }
+            } }
+            activity.evalJs("window.__onLiveProgress && window.__onLiveProgress('HOLO', 100, 'Holo Hand Model: 100% READY');")
             dest.delete(); tmp.renameTo(dest) && dest.length() > 100_000L
         }
     } catch (_: Exception) { false }

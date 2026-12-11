@@ -292,7 +292,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun deleteReminder(id: String): String = reminders.deleteReminder(id)
     @JavascriptInterface fun checkUpdates(): String = reminders.checkSystemUpdateStatus()
 
-    fun dispatchBubbleCommand(cmd: String) {
+    fun dispatchBubbleCommand(cmd: String) { /* VICHI_FULL_DISPATCH */
         val l = cmd.lowercase().trim()
         if (Regex("(torch|flash).*(on|jalao)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("on"); speakFromBg("ٹارچ آن کر دی ہے۔"); return }
         if (Regex("(torch|flash).*(off|band)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("off"); speakFromBg("ٹارچ بند کر دی ہے۔"); return }
@@ -301,12 +301,31 @@ class VichiBridge(private val activity: MainActivity) {
             if (ok) speakFromBg("اسکرین لاک کر دی ہے۔") else { openAccessibilitySettings(); speakFromBg("اسکرین لاک کرنے کے لیے ایکسیسیبلٹی آن کریں۔") }
             return
         }
-        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
-                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
-        if (isAgent) {
-            agentRunner.start(cmd, "")
+        if (Regex("(read\\s*screen|screen\\s*parho|ye\\s*kya\\s*hai|اسکرین پڑھو)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { readScreenAgent(""); return }
+        if (Regex("(search|google|dhundo|dhoondho|kholo).*(chrome|browser|website|site)|\\b[a-z0-9-]+\\.(com|pk|io|org|net|ai)\\b", RegexOption.IGNORE_CASE).containsMatchIn(l)) {
+            val dom = Regex("([a-z0-9-]+\\.(?:com|pk|io|org|net|ai)(?:/\\S*)?)", RegexOption.IGNORE_CASE).find(cmd)?.groupValues?.get(1)
+            val q = cmd.replace(Regex("(?i)\\b(search|in|on|chrome|browser|website|site|karo|kro|open|google)\\b"), " ").trim()
+            val url = if (dom != null) "https://$dom" else "https://www.google.com/search?q=${Uri.encode(q.ifBlank { cmd })}"
+            try {
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.android.chrome").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(i)
+            } catch (_: Exception) {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            speakFromBg("کروم میں کھول رہا ہوں۔")
             return
         }
+        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble)", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        if (selfUi) {
+            activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
+            }, 450L)
+            return
+        }
+        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
+                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        if (isAgent) { agentRunner.start(cmd, ""); return }
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
     }
     @JavascriptInterface fun saveAgentCfg(cfgJson: String) = agentRunner.saveConfig(cfgJson)

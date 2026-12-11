@@ -176,12 +176,35 @@
     return now + 60000;
   }
 
+  /* VICHI_SELF_CTRL_V1 */
+  window.__onLiveProgress = (tag, pct, txt) => {
+    const id = 'prog_' + tag;
+    let el = document.getElementById(id);
+    const box = document.getElementById('terminalLog');
+    if (!el && box) { el = document.createElement('div'); el.id = id; el.className = 'log-entry warn'; box.appendChild(el); }
+    if (el) { el.textContent = '[V.I.C.H.I] ' + txt; if (box) box.scrollTop = box.scrollHeight; }
+  };
+
   let pendingGamePick = null;
   const prevRunNative = window.runCommand;
   window.runCommand = async function (raw) {
     const cmd = (raw || '').trim();
     if (!cmd) return;
     const l = cmd.toLowerCase();
+    if (/^(settings?\s*(kholo|open|dikhao)|open\s*settings?)/i.test(l)) { document.getElementById('btnSettings')?.click(); return say('[warm] سیٹنگز کھول دی ہیں۔', 'warm'); }
+    if (/^(settings?\s*(band|close)|close\s*settings?)/i.test(l)) { document.getElementById('closeSettings')?.click(); return say('[calm] سیٹنگز بند کر دی ہیں۔', 'calm'); }
+    if (/^(perms?|permissions?|hub)\s*(kholo|open|dikhao)|open\s*(perms?|permissions?)/i.test(l)) { window.vichiPerms?.show(true); return say('[warm] پرمیشنز پینل کھول دیا ہے۔', 'warm'); }
+    if (/^(perms?|permissions?|hub)\s*(band|close)|close\s*(perms?|permissions?)/i.test(l)) { window.vichiPerms?.show(false); return say('[calm] پرمیشنز پینل بند کر دیا ہے۔', 'calm'); }
+    if (/^(panels?\s*(kholo|open|band|close|toggle))/i.test(l)) { document.getElementById('btnPanels')?.click(); return say('[calm] پینلز ٹوگل کر دیے ہیں۔', 'calm'); }
+    if (/^(voice\s*(on|off|band|chalu))/i.test(l)) { document.getElementById('btnAudio')?.click(); return; }
+    if (/(search|google|dhundo|dhoondho).*(chrome|browser|website|site)|\b[a-z0-9-]+\.(com|pk|io|org|net|ai)\b/i.test(l)) {
+      const dom = cmd.match(/([a-z0-9-]+\.(?:com|pk|io|org|net|ai)(?:\/\S*)?)/i)?.[1];
+      const q = cmd.replace(/\b(search|in|on|chrome|browser|website|site|karo|kro|open|google)\b/gi, ' ').trim();
+      const url = dom ? 'https://' + dom : 'https://www.google.com/search?q=' + encodeURIComponent(q || cmd);
+      VichiNative.openApp('com.android.chrome', 'Chrome');
+      window.open(url, '_blank');
+      return say('[warm] کروم میں کھول رہا ہوں۔', 'warm');
+    }
     if (pendingGamePick && pendingGamePick.length) {
       const list = pendingGamePick; pendingGamePick = null;
       const numM = l.match(/\b(\d+|pehli|first|1st|doosri|second|2nd|teesri|third|3rd)\b/);

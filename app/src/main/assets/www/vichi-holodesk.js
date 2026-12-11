@@ -181,8 +181,8 @@
   const prevRun = window.runCommand;
   window.runCommand = async function (raw) {
     const l = (raw || '').toLowerCase().trim();
-    if (/^(holodesk on|activate holodesk|3d on)/i.test(l)) { startHolo(); return window.speak && window.speak('[warm] ہولوڈیسک آن کر دیا ہے۔', 'warm'); }
-    if (/^(holodesk off|3d off)/i.test(l)) { stopHolo(); return window.speak && window.speak('[calm] ہولوڈیسک بند کر دیا ہے۔', 'calm'); }
+    if (/^(holo\s*desk|holo\s*disk|holidays?|hollow\s*desk|halo\s*desk|follow\s*desk|activate\s*holodesk|3d)\s*(on|kholo|chalao|start)?$/i.test(l)) { startHolo(); return window.speak && window.speak('[warm] ہولوڈیسک آن کر دیا ہے۔', 'warm'); }
+    if (/^(holo\s*desk|holo\s*disk|holidays?|hollow\s*desk|halo\s*desk|3d)\s*(off|band|close|stop)$/i.test(l)) { stopHolo(); return window.speak && window.speak('[calm] ہولوڈیسک بند کر دیا ہے۔', 'calm'); }
     return prevRun(raw);
   };
 })();

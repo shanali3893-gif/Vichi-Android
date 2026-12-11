@@ -93,9 +93,13 @@ class VichiWakeService : Service(), RecognitionListener {
 
     private fun initVoskAsync() {
         Thread {
-            val path = VoskWakeHelper.ensureModel(this) { msg ->
+            val path = VoskWakeHelper.ensureModel(this) { raw ->
+                val pts = raw.split(":", limit = 3)
+                val pct = if (pts.size == 3 && pts[0] == "WAKE_DL") pts[1].toIntOrNull() ?: -1 else -1
+                val msg = if (pts.size == 3 && pts[0] == "WAKE_DL") pts[2] else raw
                 startFg(msg)
-                MainActivity.activeInstance?.evalJs("window.logTerminal && window.logTerminal(${JSONObject.quote(msg)}, 'warn');")
+                if (pct >= 0) MainActivity.activeInstance?.evalJs("window.__onLiveProgress && window.__onLiveProgress('WAKE', $pct, ${JSONObject.quote(msg)});")
+                else MainActivity.activeInstance?.evalJs("window.logTerminal && window.logTerminal(${JSONObject.quote(msg)}, 'warn');")
             }
             if (!isRunning) return@Thread
             if (path == null) {
