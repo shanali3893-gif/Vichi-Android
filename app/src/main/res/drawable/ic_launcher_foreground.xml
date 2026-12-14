@@ -1,22 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Top Brain Circuit -->
-    <path android:strokeColor="#00E5FF" android:strokeWidth="1.4" android:strokeLineCap="round"
-          android:pathData="M54,23L54,32 M53,24C49,24 47,26 47,29C47,31 49,33 52,33 M55,24C59,24 61,26 61,29C61,31 59,33 56,33"/>
-    <path android:strokeColor="#00E5FF" android:strokeWidth="1.1" android:strokeLineCap="round"
-          android:pathData="M45,27L38,27L35,24 M45,31L39,31L36,34 M63,27L70,27L73,24 M63,31L69,31L72,34"/>
-    <!-- 3D Metallic Silver + Cyan V -->
-    <path android:fillColor="#DCEBF2" android:pathData="M30,41L40,41L54,73L50,78z"/>
-    <path android:fillColor="#00B8E6" android:pathData="M34,41L41,41L53,68L49,73z"/>
-    <path android:fillColor="#00E5FF" android:pathData="M78,41L68,41L54,73L58,78z"/>
-    <path android:fillColor="#B9D8E6" android:pathData="M74,41L67,41L55,68L58,73z"/>
-    <!-- Orbit Swoosh Ring -->
-    <path android:strokeColor="#00E5FF" android:strokeWidth="2.4" android:strokeLineCap="round"
-          android:pathData="M28,60C32,72 68,69 80,50"/>
-    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.8" android:strokeWidth="1.0" android:strokeLineCap="round"
-          android:pathData="M62,62C70,58 76,54 80,50"/>
-    <!-- Bottom Flare Star -->
-    <path android:fillColor="#00E5FF" android:pathData="M54,82L55.6,85.4L59,87L55.6,88.6L54,92L52.4,88.6L49,87L52.4,85.4z"/>
+    <!-- Left 3D Bevel V Arm -->
+    <path android:pathData="M25,35L39,35L54,67L54,80L25,35z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="25" android:startY="35" android:endX="54" android:endY="78">
+                <item android:offset="0.0" android:color="#A8FAFF"/>
+                <item android:offset="0.5" android:color="#00E5FF"/>
+                <item android:offset="1.0" android:color="#0077CC"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#043A66" android:fillAlpha="0.75" android:pathData="M34,35L39,35L54,67L50,70z"/>
+    <!-- Right 3D Bevel V Arm + Cyber Wing -->
+    <path android:pathData="M54,67L68,42L83,42L54,80z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="82" android:startY="40" android:endX="54" android:endY="80">
+                <item android:offset="0.0" android:color="#38EFFF"/>
+                <item android:offset="0.55" android:color="#00B8F5"/>
+                <item android:offset="1.0" android:color="#0055AA"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M62,33L84,33L79,40L66,40z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="62" android:startY="33" android:endX="84" android:endY="40">
+                <item android:offset="0.0" android:color="#99F7FF"/>
+                <item android:offset="1.0" android:color="#00A8FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp Rim Highlight -->
+    <path android:strokeColor="#E8FCFF" android:strokeAlpha="0.85" android:strokeWidth="0.9"
+          android:pathData="M26,35.5L39,35.5L54,67L68,42.5L82,42.5"/>
+    <!-- Center Golden-Amber Energy Diamond Core -->
+    <path android:fillColor="#FFB300" android:fillAlpha="0.28" android:pathData="M54,44m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0"/>
+    <path android:pathData="M54,34L61.5,44L54,55L46.5,44z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="34" android:endX="54" android:endY="55">
+                <item android:offset="0.0" android:color="#FFF6B3"/>
+                <item android:offset="0.5" android:color="#FFC107"/>
+                <item android:offset="1.0" android:color="#FF7700"/>
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
