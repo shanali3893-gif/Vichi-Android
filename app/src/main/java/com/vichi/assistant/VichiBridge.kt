@@ -23,6 +23,7 @@ class VichiBridge(private val activity: MainActivity) {
     private val reminders = ReminderEngine(activity)
     private val handTracker by lazy { VichiHandTracker(activity) }
     private val analyzer by lazy { PhoneAnalyzerEngine(activity) }
+    private val gallerySearch by lazy { GallerySearchEngine(activity) }
     private val agentRunner by lazy { AccessibilityAgentRunner(activity, this) }
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -316,7 +317,7 @@ class VichiBridge(private val activity: MainActivity) {
             speakFromBg("کروم میں کھول رہا ہوں۔")
             return
         }
-        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis))", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis)|gallery|tasveer|photo.*(dhoondo|dikhao|kholo))", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (selfUi) {
             activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -346,6 +347,9 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun scanDownloads(): String = analyzer.scanDownloads()
     @JavascriptInterface fun organizeDownloads(): String = analyzer.organizeDownloads()
     @JavascriptInterface fun getSystemLevels(): String = analyzer.getSystemLevels()
+
+    @JavascriptInterface fun searchGalleryThumbs(type: String, query: String, offset: Int, limit: Int): String = gallerySearch.searchThumbs(type, query, offset, limit)
+    @JavascriptInterface fun openMediaUri(uriStr: String): String = gallerySearch.openMediaUri(uriStr)
 
     fun shutdown() {
         try { handTracker.shutdown() } catch (_: Exception) {}
