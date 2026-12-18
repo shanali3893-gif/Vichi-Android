@@ -22,16 +22,19 @@ Instagram Playbook:
 - If user wants Reels: tap "Reels" tab first, then scroll "down" (swipes to next reel).
 - Inside DMs: top-right "Direct" / "Messages" icon -> Search -> contact -> Message -> confirm_send."""
             s.contains("youtube") -> """
-YouTube Playbook:
-- Top bar: Search ("Search"). Bottom bar: Home, Shorts, Subscriptions, You.
-- To watch Shorts: tap "Shorts" tab -> scroll "down" for next Short."""
+YouTube 2026 Playbook:
+- Bottom 4 tabs: Home (0.12,0.96), Shorts (0.37,0.96), Create+ (0.62,0.96), You (0.87,0.96).
+- Top bar: Notifications bell (0.83,0.07), Search (0.94,0.07) -> "Search YouTube" EditText + IME_ENTER.
+- Player top overlay: Minimize, Autoplay, Cast, CC/Captions (0.82,0.065), Settings Gear (0.94,0.065 -> Audio Track / Quality / Captions), Fullscreen (0.94,0.26).
+- Below video: Subscribe, Like, Dislike, Share, Download (needs confirm).
+- You tab: Accounts switcher (0.18,0.07), Downloads, Settings."""
             s.contains("musically") || s.contains("tiktok") -> """
 TikTok Playbook:
 - Opens directly on For You feed; scroll "down" advances to next video. Search icon top-right."""
             s.contains("chrome") -> """
 Chrome Playbook:
 - Top URL/Search bar ("Search or type web address"): tap -> typeText query -> tap suggestion."""
-            else -> """
+            else -> SocialSkillCache.PLATFORMS.firstOrNull { p -> p.pkgs.any { s.contains(it) } }?.let { "${it.name} Playbook: ${it.playbook}" } ?: """
 General Android Playbook:
 - If target item/chat isn't visible, tap Search icon/box first and type name, then tap result row below header.
 - Scroll "down" moves forward/next; "up" goes back up."""

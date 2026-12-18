@@ -325,8 +325,8 @@ class VichiBridge(private val activity: MainActivity) {
             }, 450L)
             return
         }
-        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
-                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|reddit|twitter|threads|linkedin|snapchat|pinterest|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
+                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|youtube|\\byt\\b|skip\\s*ad|subscription|comment\\s*reply|bore|song|gaana|inbox|notification|next\\s*video|agli\\s*video|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (isAgent) { agentRunner.start(cmd, ""); return }
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
     }
