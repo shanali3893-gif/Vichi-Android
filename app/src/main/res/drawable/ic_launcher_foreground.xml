@@ -3,44 +3,44 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Left 3D Bevel V Arm -->
-    <path android:pathData="M25,35L39,35L54,67L54,80L25,35z">
+    <!-- Main Outer Left-to-Right V -->
+    <path android:pathData="M23,32L30,32L50,67L67,38L73,38L50,78Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="25" android:startY="35" android:endX="54" android:endY="78">
-                <item android:offset="0.0" android:color="#A8FAFF"/>
+            <gradient android:type="linear" android:startX="23" android:startY="32" android:endX="54" android:endY="78">
+                <item android:offset="0.0" android:color="#A6FAFF"/>
                 <item android:offset="0.5" android:color="#00E5FF"/>
-                <item android:offset="1.0" android:color="#0077CC"/>
+                <item android:offset="1.0" android:color="#0084FF"/>
             </gradient>
         </aapt:attr>
     </path>
-    <path android:fillColor="#043A66" android:fillAlpha="0.75" android:pathData="M34,35L39,35L54,67L50,70z"/>
-    <!-- Right 3D Bevel V Arm + Cyber Wing -->
-    <path android:pathData="M54,67L68,42L83,42L54,80z">
+    <!-- Inner Left Parallel Arm + Top-Left Bridge -->
+    <path android:pathData="M23,32L42,32L51,49L47,54L37,38L26,38Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="82" android:startY="40" android:endX="54" android:endY="80">
-                <item android:offset="0.0" android:color="#38EFFF"/>
-                <item android:offset="0.55" android:color="#00B8F5"/>
-                <item android:offset="1.0" android:color="#0055AA"/>
+            <gradient android:type="linear" android:startX="23" android:startY="32" android:endX="51" android:endY="54">
+                <item android:offset="0.0" android:color="#B5FBFF"/>
+                <item android:offset="1.0" android:color="#00B8FF"/>
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M62,33L84,33L79,40L66,40z">
+    <!-- Outer Right 7 Chevron -->
+    <path android:pathData="M53,32L86,32L59,78L55,73L79,37L56,37Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="62" android:startY="33" android:endX="84" android:endY="40">
-                <item android:offset="0.0" android:color="#99F7FF"/>
-                <item android:offset="1.0" android:color="#00A8FF"/>
+            <gradient android:type="linear" android:startX="86" android:startY="32" android:endX="55" android:endY="78">
+                <item android:offset="0.0" android:color="#7DF4FF"/>
+                <item android:offset="0.5" android:color="#00D4FF"/>
+                <item android:offset="1.0" android:color="#0066CC"/>
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Crisp Rim Highlight -->
-    <path android:strokeColor="#E8FCFF" android:strokeAlpha="0.85" android:strokeWidth="0.9"
-          android:pathData="M26,35.5L39,35.5L54,67L68,42.5L82,42.5"/>
-    <!-- Center Golden-Amber Energy Diamond Core -->
-    <path android:fillColor="#FFB300" android:fillAlpha="0.28" android:pathData="M54,44m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0"/>
-    <path android:pathData="M54,34L61.5,44L54,55L46.5,44z">
+    <!-- Crisp Bevel Rim Highlights -->
+    <path android:strokeColor="#E8FCFF" android:strokeAlpha="0.85" android:strokeWidth="0.7"
+          android:pathData="M23,32.5L41.5,32.5 M53.5,32.5L85.5,32.5L59,77.5 M23.5,32.5L50,77.5L72.5,38.5"/>
+    <!-- Center Golden-Amber Diamond Core -->
+    <path android:fillColor="#FFB300" android:fillAlpha="0.30" android:pathData="M54,46m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0"/>
+    <path android:pathData="M54,37L58.5,46L54,55L49.5,46Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="54" android:startY="34" android:endX="54" android:endY="55">
-                <item android:offset="0.0" android:color="#FFF6B3"/>
+            <gradient android:type="linear" android:startX="54" android:startY="37" android:endX="54" android:endY="55">
+                <item android:offset="0.0" android:color="#FFF7B2"/>
                 <item android:offset="0.5" android:color="#FFC107"/>
                 <item android:offset="1.0" android:color="#FF7700"/>
             </gradient>
