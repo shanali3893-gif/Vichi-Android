@@ -349,6 +349,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun getSystemLevels(): String = analyzer.getSystemLevels()
 
     @JavascriptInterface fun searchGalleryThumbs(type: String, query: String, offset: Int, limit: Int): String = gallerySearch.searchThumbs(type, query, offset, limit)
+    @JavascriptInterface fun pickMedia(type: String) = activity.launchMediaPicker(type)
     @JavascriptInterface fun openMediaUri(uriStr: String): String = gallerySearch.openMediaUri(uriStr)
 
     fun shutdown() {

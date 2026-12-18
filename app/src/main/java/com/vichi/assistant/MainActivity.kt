@@ -46,6 +46,20 @@ class MainActivity : AppCompatActivity() {
         evalJs("window.__onCameraVisionResult && window.__onCameraVisionResult(${JSONObject.quote(b64)});")
     }
 
+    private val mediaPickLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            val mime = contentResolver.getType(uri) ?: ""
+            evalJs("window.__onMediaPicked && window.__onMediaPicked(${JSONObject.quote(uri.toString())}, ${JSONObject.quote(mime)});")
+        }
+    }
+    fun launchMediaPicker(type: String) {
+        runOnUiThread {
+            val m = if (type.lowercase().contains("video")) arrayOf("video/*") else if (type.lowercase().contains("all")) arrayOf("image/*", "video/*") else arrayOf("image/*")
+            mediaPickLauncher.launch(m)
+        }
+    }
+
     private val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
             val ok = res.resultCode == Activity.RESULT_OK

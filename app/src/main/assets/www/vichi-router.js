@@ -2,7 +2,7 @@
   var STRONG = /\b(open|launch|start|run|kholo|kholna|khol|kholein|kholiye|kholdo|chalao|chalana|chala|chalado)\b|کھولو|کھولیں|کھول|چلاؤ/i;
   var WEAK = /\bon\s*(kro|kr|karo|kar|kardo|do)\b|\bon\s+kar\s+do\b|آن\s*کرو/i;
   var OPENV = /\b(open|launch|kholo|khol|kholna|kholein|kholiye)\b|کھول/i;
-  var SKIP = /\b(torch|flash|flashlight|wifi|wi-fi|bluetooth|hotspot|airplane|mic|microphone|volume|brightness|bubble|wake|holo|holodesk|vision|scan|battery|silent|dnd|location|gps|nfc|panels?|settings|terminal|memory|notes?|reminders?|stealth|combat|overdrive|standby|protocol|diagnostic|voice)\b/i;
+  var SKIP = /\b(torch|flash|flashlight|wifi|wi-fi|bluetooth|hotspot|airplane|mic|microphone|volume|brightness|bubble|wake|holo|holodesk|vision|scan|battery|silent|dnd|location|gps|nfc|panels?|settings|terminal|memory|notes?|reminders?|stealth|combat|overdrive|standby|protocol|diagnostic|voice|gallery|photos?|pics?|tasveer|tasveerein|videos?|perms|permissions?|calibrat\w*|lock|games?)\b/i;
   var VERBS_G = /\b(open|launch|start|run|kholo|kholna|khol|kholein|kholiye|kholdo|chalao|chalana|chala|chalado|on)\b|کھولو|کھولیں|کھول|چلاؤ|آن/gi;
   var NOISE_G = /\b(kro|kr|karo|kar|kardo|do|de|ko|ka|ki|ke|mera|meri|mere|app|please|plz|zara|jaldi|bhai|vichi|hey|hy|hi|yaar|na)\b|کرو|کو|کا|کی|کے|میرا|میری/gi;
 
