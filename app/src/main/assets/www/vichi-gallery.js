@@ -40,9 +40,26 @@
       document.getElementById('vgBody').innerHTML = `
         <img class="vg-big" src="${src}">
         <div style="font-size:11px;margin-bottom:8px;color:#9ed8ea">${note || ((item.album || 'Gallery') + ' | ' + (item.sizeKB || 0) + 'KB')}</div>
-        <div class="vg-acts"><button type="button" class="hud-btn active" id="vgOpen">OPEN</button><button type="button" class="hud-btn" id="vgWarm">WARM</button><button type="button" class="hud-btn" id="vgBw">B&W</button><button type="button" class="hud-btn" id="vgCyber">CYBER</button></div>`;
+        <div class="vg-acts"><button type="button" class="hud-btn active" id="vgOpen">OPEN</button><button type="button" class="hud-btn" id="vgWarm">WARM</button><button type="button" class="hud-btn" id="vgBw">B&W</button><button type="button" class="hud-btn" id="vgCyber">CYBER</button><button type="button" class="hud-btn active" id="vgAi">AI EDIT</button></div>`;
       document.getElementById('vgOpen').onclick = () => N.openMediaUri(item.uri);
       ['Warm:warm', 'Bw:bw', 'Cyber:cyber'].forEach(p => { const [id, f] = p.split(':'); document.getElementById('vg' + id).onclick = () => { const r = JSON.parse(N.editPhotoFilter(item.uri, f)); log(r.ok ? 'Saved: ' + r.name : r.message); }; });
+      document.getElementById('vgAi').onclick = async () => {
+        const key = cfg().geminiKey; if (!key) return log('Settings mein Gemini key daalein.', 'warn');
+        const pr = prompt('Is photo mein kya AI edit karna hai? (e.g. Studio lighting, Blur background)');
+        if (!pr) return;
+        log('AI Photo Edit chal raha hai...', 'warn');
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=' + encodeURIComponent(key), {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: pr }, { inlineData: { mimeType: 'image/jpeg', data: (full.ok && full.base64) ? full.base64 : item.b64 } }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } })
+          });
+          const d = await r.json(), part = d?.candidates?.[0]?.content?.parts?.find(x => x.inlineData?.data);
+          if (!part) return log('AI image wapas nahi aayi (HTTP ' + r.status + ')', 'err');
+          const sv = JSON.parse(N.saveBase64Photo(part.inlineData.data, 'VICHI_AI'));
+          log(sv.ok ? 'AI Photo Saved: Pictures/VICHI/' + sv.name : 'Save failed', sv.ok ? 'vichi' : 'err');
+          if (sv.ok) { showSingle({ uri: sv.uri, name: sv.name, b64: part.inlineData.data }); say('[cheerful] اے آئی ایڈٹ مکمل ہو کر گیلری میں محفوظ ہو گیا ہے۔', 'cheerful'); }
+        } catch (e) { log('AI Edit error: ' + e.message, 'err'); }
+      };
     }
     ov.classList.add('on');
   }

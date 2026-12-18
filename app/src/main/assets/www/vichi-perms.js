@@ -92,10 +92,11 @@
     if (document.getElementById("vpOv")) return;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     var ov = document.createElement("div"); ov.id = "vpOv"; ov.className = "vp-ov";
-    ov.innerHTML = '<div class="vp-box"><div class="vp-h"><span>V.I.C.H.I // ASSISTANT HUB</span><button type="button" class="hud-btn danger" id="vpClose">X</button></div><div id="vpList"></div><div id="vpAgentsMount"></div></div>';
+    ov.innerHTML = '<div class="vp-box"><div class="vp-h"><span>V.I.C.H.I // ASSISTANT HUB</span><div style="display:flex;gap:6px"><button type="button" class="hud-btn" id="vpAppLockBtn">APP LOCK</button><button type="button" class="hud-btn danger" id="vpClose">X</button></div></div><div id="vpList"></div><div id="vpAgentsMount"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var t = e.target;
+      if (t.id === "vpAppLockBtn") { show(false); window.openVichiAppLock && window.openVichiAppLock(); return; }
       if (t === ov || t.id === "vpClose") { show(false); return; }
       var tk = t.getAttribute && t.getAttribute("data-t"); if (tk) { togglePref(tk); return; }
       var k = t.getAttribute && t.getAttribute("data-k"); if (k && br()?.openPermSetting) br().openPermSetting(k);

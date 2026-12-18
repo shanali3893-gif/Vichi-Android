@@ -118,6 +118,23 @@ class PhoneAnalyzerEngine(private val ctx: Context) {
         return JSONObject().put("ok", true).put("moved", moved).toString()
     }
 
+    fun saveDownloadFile(fileName: String, content: String): String = try {
+        val clean = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "vichi_page.html" }
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = android.content.ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, clean)
+                put(MediaStore.Downloads.MIME_TYPE, if (clean.endsWith(".html")) "text/html" else "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/VICHI")
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+            if (uri != null) ctx.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "VICHI").apply { mkdirs() }
+            File(dir, clean).writeText(content)
+        }
+        JSONObject().put("ok", true).put("name", clean).toString()
+    } catch (e: Exception) { JSONObject().put("ok", false).put("message", e.message ?: "Save failed").toString() }
+
     fun getSystemLevels(): String {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val maxV = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)

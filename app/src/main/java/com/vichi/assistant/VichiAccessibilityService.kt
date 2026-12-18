@@ -6,6 +6,10 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
@@ -18,16 +22,23 @@ class VichiAccessibilityService : AccessibilityService() {
         var instance: VichiAccessibilityService? = null
     }
 
+    private val scrOff = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { AppLockStore.clearSession() } }
     override fun onServiceConnected() {
-        super.onServiceConnected()
-        instance = this
+        super.onServiceConnected(); instance = this
+        try { registerReceiver(scrOff, IntentFilter(Intent.ACTION_SCREEN_OFF)) } catch (_: Exception) {}
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val pkg = event.packageName?.toString() ?: return
+            AppLockStore.onWindowChanged(this, pkg)
+        }
+    }
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        try { unregisterReceiver(scrOff) } catch (_: Exception) {}
         instance = null
         super.onDestroy()
     }

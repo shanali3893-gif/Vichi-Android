@@ -317,7 +317,7 @@ class VichiBridge(private val activity: MainActivity) {
             speakFromBg("کروم میں کھول رہا ہوں۔")
             return
         }
-        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis)|gallery|tasveer|photo.*(dhoondo|dikhao|kholo))", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis)|app\\s*lock|lock\\s*karo|unlock\\s*karo|gallery|tasveer|photo.*(dhoondo|dikhao|kholo))", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (selfUi) {
             activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -346,11 +346,36 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun listAllApps(): String = analyzer.listAllApps()
     @JavascriptInterface fun scanDownloads(): String = analyzer.scanDownloads()
     @JavascriptInterface fun organizeDownloads(): String = analyzer.organizeDownloads()
+    @JavascriptInterface fun saveDownloadFile(name: String, content: String): String = analyzer.saveDownloadFile(name, content)
     @JavascriptInterface fun getSystemLevels(): String = analyzer.getSystemLevels()
 
     @JavascriptInterface fun searchGalleryThumbs(type: String, query: String, offset: Int, limit: Int): String = gallerySearch.searchThumbs(type, query, offset, limit)
     @JavascriptInterface fun pickMedia(type: String) = activity.launchMediaPicker(type)
     @JavascriptInterface fun openMediaUri(uriStr: String): String = gallerySearch.openMediaUri(uriStr)
+
+    @JavascriptInterface fun appLockState(): String {
+        val pm = activity.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val locked = AppLockStore.getLockedSet(activity)
+        val seen = HashSet<String>(); val list = mutableListOf<Triple<String, String, Boolean>>()
+        for (ri in pm.queryIntentActivities(main, 0)) {
+            val pkg = ri.activityInfo.packageName
+            if (!seen.add(pkg) || pkg == activity.packageName) continue
+            list.add(Triple(ri.loadLabel(pm).toString(), pkg, pkg in locked))
+        }
+        list.sortWith(compareByDescending<Triple<String, String, Boolean>> { it.third }.thenBy { it.first.lowercase() })
+        val arr = org.json.JSONArray()
+        for ((lbl, pkg, lk) in list) arr.put(JSONObject().put("label", lbl).put("pkg", pkg).put("locked", lk))
+        return JSONObject().put("hasPin", AppLockStore.hasPin(activity)).put("bio", AppLockStore.isBioEnabled(activity)).put("apps", arr).toString()
+    }
+    @JavascriptInterface fun appLockSetPin(pin: String): Boolean = AppLockStore.setPin(activity, pin)
+    @JavascriptInterface fun appLockVerifyPin(pin: String): Boolean = AppLockStore.verifyPin(activity, pin)
+    @JavascriptInterface fun appLockToggle(pkg: String, lock: Boolean): String {
+        if (lock && !AppLockStore.hasPin(activity)) return JSONObject().put("ok", false).put("needPin", true).toString()
+        AppLockStore.setLocked(activity, pkg, lock)
+        return JSONObject().put("ok", true).toString()
+    }
+    @JavascriptInterface fun appLockSetBio(on: Boolean) = AppLockStore.setBioEnabled(activity, on)
 
     fun shutdown() {
         try { handTracker.shutdown() } catch (_: Exception) {}
