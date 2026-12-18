@@ -85,14 +85,14 @@
     var ov = document.getElementById("vpOv"); if (!ov) return;
     ov.classList.toggle("on", on);
     if (tm) { clearInterval(tm); tm = null; }
-    if (on) { render(); tm = setInterval(render, 1500); }
+    if (on) { render(); window.__mountCustomAgents && window.__mountCustomAgents(); tm = setInterval(render, 1500); }
   }
 
   function build() {
     if (document.getElementById("vpOv")) return;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     var ov = document.createElement("div"); ov.id = "vpOv"; ov.className = "vp-ov";
-    ov.innerHTML = '<div class="vp-box"><div class="vp-h"><span>V.I.C.H.I // ASSISTANT HUB</span><button type="button" class="hud-btn danger" id="vpClose">X</button></div><div id="vpList"></div></div>';
+    ov.innerHTML = '<div class="vp-box"><div class="vp-h"><span>V.I.C.H.I // ASSISTANT HUB</span><button type="button" class="hud-btn danger" id="vpClose">X</button></div><div id="vpList"></div><div id="vpAgentsMount"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var t = e.target;
