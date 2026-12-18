@@ -103,6 +103,9 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         bridge.logFromBg("Background Agent shuru: $goal", "warn")
         try {
             val curA11y = VichiAccessibilityService.instance
+            if (curA11y != null && Regex("(cloud\\s*stream|cloudstream|next\\s*episode|agla\\s*episode)", RegexOption.IGNORE_CASE).containsMatchIn(goal)) {
+                CloudStreamAgent.run(goal, cfg, this, curA11y, bridge, ctx); return
+            }
             if (curA11y != null && DedicatedPhoneAgents.tryRun(goal, this, curA11y, bridge)) return
             if (cfg.optString("geminiKey").isBlank() && cfg.optString("claudeKey").isBlank()) {
                 bridge.logFromBg("Complex task ke liye Settings mein Gemini ya Claude key daalein.", "warn")

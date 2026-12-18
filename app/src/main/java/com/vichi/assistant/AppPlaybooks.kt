@@ -4,6 +4,13 @@ object AppPlaybooks {
     fun guideFor(screenJson: String): String {
         val s = screenJson.lowercase()
         return when {
+            s.contains("cloudstream") -> """
+CloudStream Playbook:
+- Bottom 5 tabs (left->right): Home (0.10,0.96), Search (0.30,0.96), Library (0.50,0.96), Downloads (0.70,0.96), Settings (0.90,0.96).
+- Search screen: Category pills (Movies, TV Series, Anime, Asian Dramas, Cartoons), Search box ("Search..."), Filter sliders top-right.
+- Results grouped by servers (AnimeDubHindi, ToonHub4u, MovieBox, MultiMovies). Prefer Hindi/Dub servers first; if a server fails ("No links"/"Error"), go back and try next server.
+- Detail screen: Play / Resume button, Download (requires confirm_send), Bookmark button (Watching / Plan to Watch / Favorites).
+- Player: Sources (switch audio/Hindi/quality 360p-480p on slow net), Subtitles, Next Episode."""
             s.contains("com.whatsapp") -> """
 WhatsApp Playbook:
 - Tabs at bottom: Chats, Updates, Communities, Calls.

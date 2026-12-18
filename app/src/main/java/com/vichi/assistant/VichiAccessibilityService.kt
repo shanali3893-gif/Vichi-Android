@@ -139,7 +139,8 @@ class VichiAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    fun typeText(text: String, targetHint: String?): Boolean {
+    @JvmOverloads
+    fun typeText(text: String, targetHint: String?, submit: Boolean = false): Boolean {
         val root = rootInActiveWindow ?: return false
         var target: AccessibilityNodeInfo? = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (target == null || !target.isEditable) {
@@ -150,7 +151,11 @@ class VichiAccessibilityService : AccessibilityService() {
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (ok && submit && Build.VERSION.SDK_INT >= 30) {
+            try { Thread.sleep(240); target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) } catch (_: Exception) {}
+        }
+        return ok
     }
 
     private fun findEditable(node: AccessibilityNodeInfo?, hintQ: String?): AccessibilityNodeInfo? {

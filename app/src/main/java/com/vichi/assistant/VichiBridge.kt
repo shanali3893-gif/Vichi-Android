@@ -326,7 +326,7 @@ class VichiBridge(private val activity: MainActivity) {
             return
         }
         val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
-                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
+                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (isAgent) { agentRunner.start(cmd, ""); return }
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
     }
