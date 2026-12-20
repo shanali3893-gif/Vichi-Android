@@ -92,8 +92,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
             if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
                 MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
             }
-            val prompt = "Summarize this Android screen in 2 short Urdu sentences (no JSON, plain Urdu script) so user understands what is on screen:
-$screen"
+            val prompt = "Summarize this Android screen in 2 short Urdu sentences (no JSON, plain Urdu script) so user understands what is on screen:\n$screen"
             val ans = callAiRaw(prompt, cfg, false) ?: "اسکرین پڑھنے میں مسئلہ ہوا۔"
             bridge.logFromBg(ans)
             bridge.speakFromBg(ans)
