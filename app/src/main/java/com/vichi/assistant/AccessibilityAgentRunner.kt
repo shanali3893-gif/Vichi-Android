@@ -89,19 +89,11 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         Thread {
             VichiBubbleService.activeBubble?.setBubbleState("RD", true)
             val screen = a11y.dumpScreenTree()
-                if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
-                    MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
-                }
-                val hCode = screen.hashCode()
-                if (hCode == lastScreenHash) { if (++sameScreenCnt >= 2) { bridge.logFromBg("Screen same hai — API tokens bachane ke liye rok diya.", "warn"); break } }
-                else { lastScreenHash = hCode; sameScreenCnt = 0 }
-                if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
-                    MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
-                }
-                if (step == 1 && SelfResearchEngine.findRelevant(ctx, goal).isBlank() && cfg.optString("geminiKey").isNotBlank()) {
-                    SelfResearchEngine.researchBackground(goal.take(50), cfg, ctx, bridge, false)
-                }
-            val prompt = "Summarize this Android screen in 2 short Urdu sentences (no JSON, plain Urdu script) so user understands what is on screen:\n$screen"
+            if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
+                MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
+            }
+            val prompt = "Summarize this Android screen in 2 short Urdu sentences (no JSON, plain Urdu script) so user understands what is on screen:
+$screen"
             val ans = callAiRaw(prompt, cfg, false) ?: "اسکرین پڑھنے میں مسئلہ ہوا۔"
             bridge.logFromBg(ans)
             bridge.speakFromBg(ans)
@@ -133,7 +125,16 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 if (!isRunning) break
                 val a11y = VichiAccessibilityService.instance ?: break
                 val screen = a11y.dumpScreenTree()
-                val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/10.
+                if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
+                    MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
+                }
+                val hCode = screen.hashCode()
+                if (hCode == lastScreenHash) { if (++sameScreenCnt >= 2) { bridge.logFromBg("Screen same hai — API tokens bachane ke liye rok diya.", "warn"); break } }
+                else { lastScreenHash = hCode; sameScreenCnt = 0 }
+                if (step == 1 && SelfResearchEngine.findRelevant(ctx, goal).isBlank() && cfg.optString("geminiKey").isNotBlank()) {
+                    SelfResearchEngine.researchBackground(goal.take(50), cfg, ctx, bridge, false)
+                }
+                val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/8.
 Previous actions: ${hist.takeLast(4).joinToString(" -> ")}
 Screen JSON: $screen
 Learned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
