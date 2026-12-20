@@ -97,7 +97,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun openApp(appOrPkg: String, name: String): String {
         return try {
         val intent: Intent? = when (appOrPkg.lowercase()) {
-            "camera" -> Intent("android.media.action.IMAGE_CAPTURE")
+            "camera" -> { handTracker.stop(); Intent("android.media.action.IMAGE_CAPTURE") }
             "settings" -> Intent(Settings.ACTION_SETTINGS)
             "dialer" -> Intent(Intent.ACTION_DIAL)
             "gallery" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
@@ -237,6 +237,8 @@ class VichiBridge(private val activity: MainActivity) {
         val en = android.provider.Settings.Secure.getString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         o.put("ACCESSIBILITY", en.split(':').any { it.startsWith(a.packageName, true) && it.contains("VichiAccessibilityService", true) })
         o.put("ALL_FILES", if (sdk >= 30) android.os.Environment.isExternalStorageManager() else true)
+        o.put("NOTIF_LISTENER", VichiNotifBrainService.isEnabled(a))
+        o.put("SMS_STEPS", vP("READ_SMS") && (if (sdk >= 29) vP("ACTIVITY_RECOGNITION") else true))
         o.put("EXACT_ALARM", if (sdk >= 31) (a.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() else true)
         return o.toString()
     }
@@ -252,6 +254,7 @@ class VichiBridge(private val activity: MainActivity) {
                     "WRITE_SETTINGS" -> android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
                     "ACCESSIBILITY" -> android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
                     "ALL_FILES" -> if (sdk >= 30) android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg) else null
+                    "NOTIF_LISTENER" -> android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                     "EXACT_ALARM" -> if (sdk >= 31) android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
                     "APPINFO" -> android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
                     else -> null
@@ -263,6 +266,7 @@ class VichiBridge(private val activity: MainActivity) {
                         "RECORD_AUDIO" -> listOf("RECORD_AUDIO")
                         "CAMERA" -> listOf("CAMERA")
                         "CALL_PHONE" -> listOf("CALL_PHONE")
+                        "SMS_STEPS" -> listOfNotNull("READ_SMS", if (sdk >= 29) "ACTIVITY_RECOGNITION" else null, "READ_CALENDAR", "WRITE_CALENDAR")
                         "PHONE_ASSISTANT" -> listOf("READ_PHONE_STATE", "READ_CALL_LOG", "READ_CONTACTS", "ANSWER_PHONE_CALLS", "CALL_PHONE")
                         "MEDIA" -> if (sdk >= 33) listOf("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO") else listOf("READ_EXTERNAL_STORAGE")
                         "NOTIFICATIONS" -> if (sdk >= 33) listOf("POST_NOTIFICATIONS") else listOf()
@@ -325,8 +329,12 @@ class VichiBridge(private val activity: MainActivity) {
             }, 450L)
             return
         }
+        if (Regex("(otp|code).*(daal|paste|fill|batao)", RegexOption.IGNORE_CASE).containsMatchIn(l) && !l.contains("gmail")) {
+            val code = VichiNotifBrainService.lastOtp
+            if (code.isNotBlank()) { typeLastOtp(); speakFromBg("کوڈ $code پیسٹ کر دیا ہے۔"); return }
+        }
         val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|reddit|twitter|threads|linkedin|snapchat|pinterest|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
-                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|youtube|\\byt\\b|skip\\s*ad|subscription|comment\\s*reply|bore|song|gaana|inbox|notification|next\\s*video|agli\\s*video|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
+                      Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|youtube|\\byt\\b|skip\\s*ad|subscription|comment\\s*reply|bore|song|gaana|inbox|notification|simosa|zong|gmail|drive|docs|chatgpt|playstore|screenshot|location|bluetooth|hotspot|airplane|dnd|battery|developer|camera|alarm|calendar|user\\s*change|etransit|stopwatch|bedtime|next\\s*video|agli\\s*video|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (isAgent) { agentRunner.start(cmd, ""); return }
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
     }
@@ -376,6 +384,20 @@ class VichiBridge(private val activity: MainActivity) {
         return JSONObject().put("ok", true).toString()
     }
     @JavascriptInterface fun appLockSetBio(on: Boolean) = AppLockStore.setBioEnabled(activity, on)
+
+    @JavascriptInterface fun getLastOtp(): String = JSONObject().put("code", VichiNotifBrainService.lastOtp).put("source", VichiNotifBrainService.lastOtpSource).toString()
+    @JavascriptInterface fun getRecentNotifications(): String = VichiNotifBrainService.recentJson()
+    @JavascriptInterface fun typeLastOtp(): Boolean = if (VichiNotifBrainService.lastOtp.isNotBlank()) VichiAccessibilityService.instance?.typeText(VichiNotifBrainService.lastOtp, "", false) ?: false else false
+    @JavascriptInterface fun readQuickBar() = DeviceQuickController.readQuickBar(this)
+    @JavascriptInterface fun takeScreenshot(): Boolean = DeviceQuickController.takeScreenshot(this)
+    @JavascriptInterface fun toggleQuickTile(name: String): Boolean = DeviceQuickController.toggleQuickTile(listOf(name), this)
+    @JavascriptInterface fun setSystemAlarm(h: Int, m: Int, lbl: String) = DeviceQuickController.setSystemAlarm(activity, h, m, lbl, this)
+    @JavascriptInterface fun readHardwareSteps() = DeviceQuickController.readSteps(activity) { s -> activity.evalJs("window.__onStepsResult && window.__onStepsResult($s);") }
+
+    @JavascriptInterface fun addCalendarEvent(t: String, d: String, ms: Long) = DeviceQuickController.addCalendarEvent(activity, t, d, ms, this)
+    @JavascriptInterface fun getLearnedSummary(): String = SelfResearchEngine.getSummary(activity)
+    @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)
+    @JavascriptInterface fun sendPatchToTermux(code: String) = SelfResearchEngine.sendPatchToTermux(code, activity, this)
 
     fun shutdown() {
         try { handTracker.shutdown() } catch (_: Exception) {}

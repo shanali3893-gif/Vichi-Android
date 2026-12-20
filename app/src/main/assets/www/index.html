@@ -1049,7 +1049,8 @@ Return ONLY valid JSON:
     }
 
     async function askBrain(userText) {
-      memory.history.push({ role: 'user', text: userText });
+      const cleanHistUser = String(userText).replace(/\n\n\[(V\.I\.C\.H\.I Master Brain|Active Custom Agent)[\s\S]*/g, '').trim();
+      memory.history.push({ role: 'user', text: cleanHistUser });
       if (config.mode === 'hybrid' && config.geminiKey && navigator.onLine) {
         const thinkingEl = logTerminal('Soch raha hoon...', 'warn');
         try {
@@ -1376,6 +1377,9 @@ Return ONLY valid JSON:
 <script src="./vichi-cloudstream.js"></script>
 <script src="./vichi-youtube.js"></script>
 <script src="./vichi-social.js"></script>
+<script src="./vichi-apex.js"></script>
+<script src="./vichi-master-brain.js"></script>
+<script src="./vichi-prompt-pro.js"></script>
 <script src="./vichi-router.js"></script>
 </body>
 </html>

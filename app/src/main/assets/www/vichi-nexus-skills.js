@@ -9,11 +9,7 @@
   function nativeGet(url) {
     return new Promise((res) => {
       const id = 'nx_' + Math.random().toString(36).slice(2);
-      const prev = window.__onNativeHttpDone;
-      window.__onNativeHttpDone = (rid, ok, st, body) => {
-        if (rid === id) { window.__onNativeHttpDone = prev; res({ ok, st, body }); }
-        else if (prev) prev(rid, ok, st, body);
-      };
+      if (window.__vichiHttpMap) window.__vichiHttpMap.set(id, res);
       N.httpGetAsync(id, url);
     });
   }
@@ -95,7 +91,7 @@
     }
     if (/(prompt\s*(enhance|pro|better|improve|behtar)|enhance\s*prompt)/i.test(l)) {
       log('> ' + cmd, 'user');
-      const ans = await askTextAI(`Rewrite this into a sharp, production-grade AI prompt with clear goal, constraints, style and output format:\n${cmd}`);
+      const ans = await askTextAI(`Rewrite this into a production-grade prompt. For realistic human video/photo ALWAYS include: ${window.VichiPromptPro?.REALISTIC_5 || ''}. For animated/anime video ALWAYS include: ${window.VichiPromptPro?.ANIME_5 || ''}.\nRequest: ${cmd}`);
       log(ans || 'AI key chahiye.', 'vichi'); return say('[warm] بہتر پرامپٹ تیار ہے۔', 'warm');
     }
     if (/^(translate|tarjuma)\b/i.test(l) || /translate\s*(karo|kro|into|to)/i.test(l)) {

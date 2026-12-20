@@ -1,0 +1,97 @@
+package com.vichi.assistant
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+object SelfResearchEngine {
+    @Volatile private var lastBgResearchMs = 0L
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("vichi_learned_kb", Context.MODE_PRIVATE)
+
+    fun getSummary(ctx: Context): String {
+        val keys = prefs(ctx).all.keys.take(10)
+        return if (keys.isEmpty()) "Abhi koi extra topic save nahi hai." else keys.joinToString(", ")
+    }
+
+    fun getKnowledge(ctx: Context, key: String): String {
+        val raw = prefs(ctx).getString(key.lowercase().trim(), "") ?: ""
+        return raw.substringAfter("|", raw)
+    }
+
+    fun findRelevant(ctx: Context, goal: String): String {
+        val now = System.currentTimeMillis()
+        val toks = goal.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+        for ((k, v) in prefs(ctx).all) {
+            if (!toks.any { k.contains(it) }) continue
+            val raw = (v as? String) ?: continue
+            val ts = raw.substringBefore("|", "0").toLongOrNull() ?: 0L
+            if (ts > 0 && now - ts > 7 * 86400_000L) continue
+            return raw.substringAfter("|", raw).take(600)
+        }
+        return ""
+    }
+
+    fun saveKnowledge(ctx: Context, key: String, valText: String) {
+        if (key.isBlank() || valText.isBlank()) return
+        prefs(ctx).edit().putString(key.lowercase().trim(), "${System.currentTimeMillis()}|${valText.take(2200)}").apply()
+    }
+
+    fun researchBackground(topic: String, cfg: JSONObject, ctx: Context, bridge: VichiBridge, speakResult: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!speakResult && now - lastBgResearchMs < 180_000L) return
+        lastBgResearchMs = now
+        Thread {
+            if (speakResult) bridge.logFromBg("Background Research: '$topic'...", "warn")
+            val enc = URLEncoder.encode(topic.trim(), "UTF-8")
+            val wiki = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/${enc.replace("+", "_")}")
+            val reddit = httpGet("https://www.reddit.com/search.json?limit=4&sort=relevance&q=$enc")
+            val ddg = httpGet("https://html.duckduckgo.com/html/?q=$enc")
+                .replace(Regex("<script[\\s\\S]*?</script>|<style[\\s\\S]*?</style>|<[^>]+>"), " ")
+                .replace(Regex("\\s+"), " ").take(2500)
+
+            val rawInfo = "Wiki: ${wiki.take(1200)}\nReddit: ${reddit.take(1200)}\nWeb: $ddg"
+            val prompt = "Extract practical steps/facts in crisp Roman Urdu + 1 short Urdu summary for: '$topic'\n$rawInfo"
+            val ans = YouTubeAgent.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+                ?: ddg.take(400).ifBlank { "Online research result nahi mila." }
+
+            saveKnowledge(ctx, topic, ans)
+            if (speakResult) {
+                bridge.logFromBg("Learned & Saved [$topic]:\n$ans", "vichi")
+                bridge.speakFromBg("تحقیق مکمل ہو گئی ہے اور معلومات محفوظ کر لی ہیں۔")
+            }
+        }.start()
+    }
+
+    fun sendPatchToTermux(code: String, ctx: Context, bridge: VichiBridge) {
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("VICHI Patch", code))
+            val runIntent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", code))
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home/VichiAndroid")
+            }
+            try { ctx.startService(runIntent); bridge.speakFromBg("کوڈ ٹرمکس کو بھیج دیا گیا ہے۔"); return } catch (_: Exception) {}
+            val launch = ctx.packageManager.getLaunchIntentForPackage("com.termux")
+            if (launch != null) {
+                ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                bridge.logFromBg("Code clipboard mein copy ho gaya! Termux mein paste karein.", "warn")
+                bridge.speakFromBg("کوڈ کلپ بورڈ میں کاپی کر کے ٹرمکس کھول دیا ہے، پیسٹ کر دیں۔")
+            } else bridge.speakFromBg("ٹرمکس ایپ انسٹال نہیں ملی۔")
+        } catch (_: Exception) { bridge.speakFromBg("ٹرمکس میں کوڈ نہیں بھیجا جا سکا۔") }
+    }
+
+    private fun httpGet(urlStr: String): String = try {
+        val c = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 10000; readTimeout = 12000; setRequestProperty("User-Agent", "VICHI/6.0")
+        }
+        if (c.responseCode in 200..299) c.inputStream.bufferedReader().readText() else ""
+    } catch (_: Exception) { "" }
+}

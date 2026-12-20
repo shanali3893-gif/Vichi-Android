@@ -21,6 +21,12 @@ Instagram Playbook:
 - Bottom bar tabs (left to right): Home, Search and explore, Create, Reels, Profile.
 - If user wants Reels: tap "Reels" tab first, then scroll "down" (swipes to next reel).
 - Inside DMs: top-right "Direct" / "Messages" icon -> Search -> contact -> Message -> confirm_send."""
+            s.contains("com.google.android.gm") -> "Gmail: Top Search in mail, drawer has Spam/Trash. Confirm before deleting."
+            s.contains("apps.docs") -> "Drive/Docs: Search Docs/Drive at top, bottom tabs Home/Starred/Shared/Files, + FAB creates Docs/Slides/Sheets/Folder."
+            s.contains("vending") -> "Play Store: Bottom tabs Games/Apps/Search/You. Search apps & games at top. Confirm before Install."
+            s.contains("chatgpt") -> "ChatGPT: Ask ChatGPT box at bottom, + attaches Camera/Photos/Files/Think harder."
+            s.contains("zong") || s.contains("simosa") -> "Zong/Simosa: Home shows MBs & Step Counter, Bundles/Streak for daily Free MB claim."
+            s.contains("camera") -> "Camera: Modes Panorama/Portrait/Pro/Photo/Video/Slow motion/More(Night pro,QR,Time lapse). Gear top-right."
             s.contains("youtube") -> """
 YouTube 2026 Playbook:
 - Bottom 4 tabs: Home (0.12,0.96), Shorts (0.37,0.96), Create+ (0.62,0.96), You (0.87,0.96).

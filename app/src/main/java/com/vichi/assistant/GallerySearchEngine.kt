@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.Size
@@ -50,8 +51,17 @@ class GallerySearchEngine(private val ctx: Context) {
     }
 
     private fun thumbBase64(uri: Uri, isVid: Boolean): String = try {
-        val bmp: Bitmap? = if (Build.VERSION.SDK_INT >= 29) {
-            ctx.contentResolver.loadThumbnail(uri, Size(240, 240), null)
+        var bmp: Bitmap? = null
+        if (isVid) {
+            val mmr = MediaMetadataRetriever()
+            try {
+                mmr.setDataSource(ctx, uri)
+                val dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 2000L
+                bmp = if (Build.VERSION.SDK_INT >= 27) mmr.getScaledFrameAtTime((dur / 2) * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 256, 256) else mmr.getFrameAtTime((dur / 2) * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } catch (_: Exception) {} finally { try { mmr.release() } catch (_: Exception) {} }
+        }
+        if (bmp == null && Build.VERSION.SDK_INT >= 29) {
+            bmp = ctx.contentResolver.loadThumbnail(uri, Size(240, 240), null)
         } else if (!isVid) {
             val opts = BitmapFactory.Options().apply { inSampleSize = 6 }
             ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }

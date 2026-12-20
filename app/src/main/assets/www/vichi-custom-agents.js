@@ -13,11 +13,7 @@
     return new Promise((res) => {
       if (window.VichiNative && VichiNative.httpGetAsync) {
         const id = 'ag_' + Math.random().toString(36).slice(2);
-        const prev = window.__onNativeHttpDone;
-        window.__onNativeHttpDone = (rid, ok, st, body) => {
-          if (rid === id) { window.__onNativeHttpDone = prev; res({ ok, st, body }); }
-          else if (prev) prev(rid, ok, st, body);
-        };
+        if (window.__vichiHttpMap) window.__vichiHttpMap.set(id, res);
         VichiNative.httpGetAsync(id, url);
       } else {
         fetch(url).then(async r => res({ ok: r.ok, st: r.status, body: await r.text() })).catch(e => res({ ok: false, st: 0, body: e.message }));

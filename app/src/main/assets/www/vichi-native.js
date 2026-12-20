@@ -1,4 +1,12 @@
 (function () {
+  window.__vichiHttpMap = window.__vichiHttpMap || new Map();
+  const prevHttp = window.__onNativeHttpDone;
+  window.__onNativeHttpDone = (id, ok, st, body) => {
+    const fn = window.__vichiHttpMap.get(id);
+    if (fn) { window.__vichiHttpMap.delete(id); fn({ ok, st, body }); return; }
+    if (prevHttp) prevHttp(id, ok, st, body);
+  };
+
   if (!window.VichiNative) return;
 
   const getCfg = () => {
@@ -135,7 +143,7 @@
     log(`AI Photo Edit shuru (${latest.name})...`, 'warn');
     try {
       const data = await geminiCall('gemini-3.1-flash-image', {
-        contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: b64Obj.base64 } }] }],
+        contents: [{ parts: [{ text: (window.VichiPromptPro ? VichiPromptPro.enhance(prompt) : prompt) }, { inlineData: { mimeType: 'image/jpeg', data: b64Obj.base64 } }] }],
         generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
       });
       const imgPart = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);

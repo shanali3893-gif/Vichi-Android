@@ -11,6 +11,8 @@
     ["ACCESSIBILITY", "Screen Control & Reading"],
     ["WRITE_SETTINGS", "Brightness / System Settings"],
     ["ALL_FILES", "All Files Access"],
+    ["NOTIF_LISTENER", "Notification / OTP / Email Brain"],
+    ["SMS_STEPS", "SMS, Steps & Calendar"],
     ["EXACT_ALARM", "Exact Alarms & Reminders"]
   ];
   var TOGGLES = [

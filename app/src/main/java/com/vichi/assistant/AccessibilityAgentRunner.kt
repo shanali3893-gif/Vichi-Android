@@ -89,6 +89,18 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         Thread {
             VichiBubbleService.activeBubble?.setBubbleState("RD", true)
             val screen = a11y.dumpScreenTree()
+                if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
+                    MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
+                }
+                val hCode = screen.hashCode()
+                if (hCode == lastScreenHash) { if (++sameScreenCnt >= 2) { bridge.logFromBg("Screen same hai — API tokens bachane ke liye rok diya.", "warn"); break } }
+                else { lastScreenHash = hCode; sameScreenCnt = 0 }
+                if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
+                    MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
+                }
+                if (step == 1 && SelfResearchEngine.findRelevant(ctx, goal).isBlank() && cfg.optString("geminiKey").isNotBlank()) {
+                    SelfResearchEngine.researchBackground(goal.take(50), cfg, ctx, bridge, false)
+                }
             val prompt = "Summarize this Android screen in 2 short Urdu sentences (no JSON, plain Urdu script) so user understands what is on screen:\n$screen"
             val ans = callAiRaw(prompt, cfg, false) ?: "اسکرین پڑھنے میں مسئلہ ہوا۔"
             bridge.logFromBg(ans)
@@ -98,7 +110,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
     }
 
     private fun runLoop(goal: String, cfg: JSONObject) {
-        val hist = mutableListOf<String>()
+        val hist = mutableListOf<String>(); var lastScreenHash = 0; var sameScreenCnt = 0
         VichiBubbleService.activeBubble?.setBubbleState("AI", true)
         bridge.logFromBg("Background Agent shuru: $goal", "warn")
         try {
@@ -109,6 +121,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
             if (curA11y != null && Regex("(youtube|\\byt\\b|skip\\s*ad|ad\\s*skip|next\\s*video|agli\\s*video)", RegexOption.IGNORE_CASE).containsMatchIn(goal)) {
                 YouTubeAgent.run(goal, cfg, this, curA11y, bridge, ctx); return
             }
+            if (curA11y != null && OmniAppAgent.tryRun(goal, cfg, this, curA11y, bridge, ctx)) return
             if (curA11y != null && UniversalSocialAgent.run(goal, cfg, this, curA11y, bridge, ctx)) return
             if (curA11y != null && DedicatedPhoneAgents.tryRun(goal, this, curA11y, bridge)) return
             if (cfg.optString("geminiKey").isBlank() && cfg.optString("claudeKey").isBlank()) {
@@ -116,13 +129,14 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 bridge.speakFromBg("اس کام کے لیے سیٹنگز میں اے آئی کی ڈالیں۔")
                 return
             }
-            for (step in 1..10) {
+            for (step in 1..8) {
                 if (!isRunning) break
                 val a11y = VichiAccessibilityService.instance ?: break
                 val screen = a11y.dumpScreenTree()
                 val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/10.
 Previous actions: ${hist.takeLast(4).joinToString(" -> ")}
 Screen JSON: $screen
+Learned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
 ${AppPlaybooks.guideFor(screen)}
 Rules:
 1) If goal needs opening an app and current package is NOT that app, return action="open_app" with target="app name".

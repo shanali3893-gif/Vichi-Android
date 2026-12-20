@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun launchVisionCamera() {
+        try { bridge.stopHandTrack() } catch (_: Exception) {}
         runOnUiThread {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 requestCorePermissions()

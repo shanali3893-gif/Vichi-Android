@@ -51,7 +51,7 @@
         try {
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=' + encodeURIComponent(key), {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: pr }, { inlineData: { mimeType: 'image/jpeg', data: (full.ok && full.base64) ? full.base64 : item.b64 } }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } })
+            body: JSON.stringify({ contents: [{ parts: [{ text: (window.VichiPromptPro ? VichiPromptPro.enhance(pr) : pr) }, { inlineData: { mimeType: 'image/jpeg', data: (full.ok && full.base64) ? full.base64 : item.b64 } }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } })
           });
           const d = await r.json(), part = d?.candidates?.[0]?.content?.parts?.find(x => x.inlineData?.data);
           if (!part) return log('AI image wapas nahi aayi (HTTP ' + r.status + ')', 'err');
@@ -95,7 +95,7 @@
 
   async function askVisionBatch(items, goal) {
     const key = cfg().geminiKey; if (!key || !navigator.onLine) return null;
-    const parts = [{ text: `Find media matching: "${goal}". Inspect ${items.length} thumbnails (0..${items.length - 1}). Return ONLY JSON {"index": number (-1 if none), "reason_ur": "short Urdu reason"}.` }];
+    const parts = [{ text: `Deeply analyze person, gender, hand/bodyparts, clothing, background, place, friends, objects or video moment matching: "${goal}". Inspect ${items.length} thumbnails (0..${items.length - 1}). Return ONLY JSON {"index": number (-1 if none), "reason_ur": "short Urdu reason"}.` }];
     items.forEach((it, idx) => { if (it.b64) { parts.push({ text: `Item ${idx} (${it.isVideo ? 'VIDEO' : 'PHOTO'} ${it.name}):` }); parts.push({ inlineData: { mimeType: 'image/jpeg', data: it.b64 } }); } });
     for (const m of [...new Set([cfg().geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])]) {
       try {
@@ -114,7 +114,7 @@
   async function findInGallery(goal) {
     const type = /video|videos|ویڈیو/i.test(goal) && !/photo|pic|tasveer/i.test(goal) ? 'video' : (/photo|pic|tasveer/i.test(goal) && !/video/i.test(goal) ? 'image' : 'all');
     if (/(select|pick|chuno|منتخب)/i.test(goal)) { N.pickMedia(type); return say('[warm] گیلری پکر کھول دیا ہے۔', 'warm'); }
-    if (/^(gallery|photos?|pics?|tasveer|videos?)\s*(kholo|open|dikhao|show)$/i.test(goal.trim())) {
+    if (/^(google\s*photos|gallery|photos?|pics?|tasveer|videos?)\s*(kholo|open|dikhao|show)$/i.test(goal.trim())) {
       openGrid(type, 0, []); return say('[warm] آپ کی پوری گیلری کھول دی ہے۔', 'warm');
     }
     scanStop = false;
@@ -124,7 +124,7 @@
     ov.classList.add('on');
     say('[calm] میں پوری گیلری اسکین کر کے ڈھونڈ رہا ہوں۔', 'calm');
 
-    for (let off = 0; !scanStop; off += 10) {
+    for (let off = 0; !scanStop && off < 40; off += 10) {
       const r = JSON.parse(N.searchGalleryThumbs(type, '', off, 10));
       if (!r.ok || !r.items.length) break;
       const tot = r.totalCount || off + r.items.length;
@@ -145,7 +145,7 @@
   const prev = window.runCommand;
   window.runCommand = async function (raw) {
     const cmd = (raw || '').trim(), l = cmd.toLowerCase();
-    if (/(gallery|photos?|pics?|tasveer|tasveerein|videos?|گیلری|تصویر).*(dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|jisme|jis\s*mein|wala|wali|ڈھونڈ|دکھا|کھول)/i.test(l) ||
+    if (/(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|گیلری|تصویر).*(dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|jisme|jis\s*mein|wala|wali|ڈھونڈ|دکھا|کھول)/i.test(l) ||
         /(dhoondo|dhundo|find|dikhao|nikalo|select|pick|ڈھونڈ).*(pic|photo|tasveer|video|gallery|تصویر)/i.test(l)) {
       log('> ' + cmd, 'user'); return findInGallery(cmd);
     }
