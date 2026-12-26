@@ -26,10 +26,102 @@
     localStorage.setItem(OBS_KEY, JSON.stringify(o));
   }
 
+  const stripTags = (s) => String(s || '').replace(/\[(calm|warm|empathetic|curious|cheerful|serious|soft)\]/gi, '').replace(/\s+/g, ' ').trim();
+  const cleanUserPrompt = (s) => String(s || '').replace(/\n\n\[(V\.I\.C\.H\.I Master Brain|Active Custom Agent)[\s\S]*/g, '').trim();
+  function saveTurn(cleanU, disp, tag, col) {
+    try {
+      const m = Object.assign({ history: [], lastMood: 'peaceful' }, JSON.parse(localStorage.getItem('vichi_memory_v1') || '{}'));
+      m.history.push({ role: 'user', text: cleanU }, { role: 'model', text: disp });
+      m.history = m.history.slice(-14);
+      localStorage.setItem('vichi_memory_v1', JSON.stringify(m));
+    } catch {}
+    const vn = document.getElementById('valNet'); if (vn) vn.textContent = tag;
+    const bb = document.getElementById('brainBadge'); if (bb) { bb.textContent = 'BRAIN: ' + tag; bb.style.color = col; }
+  }
+
+  // Unified Multi-Model AI Gateway with Quota/429/503 Cooldown Auto-Rotation
+  const aiCooldown = new Map();
+  const GEMINI_POOL = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-omni-1.2-flash', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-pro-latest', 'antigravity-preview-09-2026'];
+  const IMAGE_POOL = ['gemini-3.1-flash-image', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'];
+  const CLAUDE_POOL = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
+
+  window.VichiAI = {
+    async gemini(payload, opts = {}) {
+      const key = getCfg().geminiKey;
+      if (!key || !navigator.onLine) return { ok: false, error: 'Gemini key ya internet missing' };
+      const now = Date.now(), all = [...new Set([opts.model || getCfg().geminiModel, ...(opts.pool || GEMINI_POOL)].filter(Boolean))];
+      const ready = all.filter(m => (aiCooldown.get(m) || 0) <= now);
+      const list = (ready.length ? ready : all.slice(0, 2)).slice(0, opts.maxTries || 5);
+      let lastErr = 'Gemini unavailable';
+      for (const gm of list) {
+        let bodyObj = payload;
+        for (let pass = 0; pass < 2; pass++) {
+          const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), opts.timeoutMs || 15000);
+          try {
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gm)}:generateContent?key=${encodeURIComponent(key)}`, {
+              method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyObj)
+            });
+            clearTimeout(tid);
+            if (r.ok) return { ok: true, model: gm, data: await r.json() };
+            lastErr = `HTTP ${r.status}`;
+            if (r.status === 400 && bodyObj.tools && pass === 0) { bodyObj = Object.assign({}, bodyObj); delete bodyObj.tools; continue; }
+            if (r.status === 429 || r.status === 503) aiCooldown.set(gm, Date.now() + 60000);
+            else if (r.status === 400 || r.status === 404) aiCooldown.set(gm, Date.now() + 3600000);
+            else if (r.status === 401 || r.status === 403) return { ok: false, status: r.status, error: 'Invalid Gemini Key' };
+            break;
+          } catch (e) { clearTimeout(tid); lastErr = e.message; break; }
+        }
+      }
+      return { ok: false, error: lastErr };
+    },
+    async claude(sys, userText, opts = {}) {
+      const p = getPro();
+      if (!p.claudeKey || !window.VichiNative || !navigator.onLine) return { ok: false };
+      for (const cm of [...new Set([opts.model || p.claudeModel || 'claude-sonnet-5-5', ...CLAUDE_POOL])].slice(0, 2)) {
+        try {
+          const pId = 'vai_' + Math.random().toString(36).slice(2);
+          const resp = await new Promise(res => {
+            let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
+            setTimeout(() => fin({ ok: false }), 15000);
+            window.__vichiHttpMap = window.__vichiHttpMap || new Map();
+            window.__vichiHttpMap.set(pId, fin);
+            VichiNative.httpPostAsync(pId, 'https://api.anthropic.com/v1/messages',
+              JSON.stringify({ 'x-api-key': p.claudeKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }),
+              JSON.stringify({ model: cm, max_tokens: opts.maxTokens || 900, system: sys || undefined, messages: [{ role: 'user', content: userText }] }));
+          });
+          if (resp.ok) {
+            const text = JSON.parse(resp.body)?.content?.[0]?.text || '';
+            if (text) return { ok: true, model: cm, text };
+          }
+        } catch {}
+      }
+      return { ok: false };
+    },
+    async askText(prompt, opts = {}) {
+      const payload = { contents: [{ parts: [{ text: prompt }] }] };
+      if (opts.jsonMode) payload.generationConfig = { responseMimeType: 'application/json' };
+      const g = await this.gemini(payload, opts);
+      if (g.ok) { const txt = g.data?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('\n').trim(); if (txt) return txt; }
+      const c = await this.claude(opts.system || '', prompt, opts);
+      return c.ok ? c.text.trim() : '';
+    },
+    async vision(parts, opts = {}) {
+      const payload = { contents: [{ parts }] };
+      if (opts.jsonMode) payload.generationConfig = { responseMimeType: 'application/json' };
+      const g = await this.gemini(payload, opts);
+      return g.ok ? (g.data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim() : '';
+    },
+    async imageEdit(parts, opts = {}) {
+      return await this.gemini({ contents: [{ parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } },
+        { model: opts.model || 'gemini-3.1-flash-image', pool: IMAGE_POOL, maxTries: 3, timeoutMs: 25000 });
+    }
+  };
+
   // OmniRoute: Multi-Provider & Multi-Model Failover (Claude -> Gemini -> Offline)
   const origAsk = window.askBrain;
   window.askBrain = async function (userText) {
-    observeTask(userText);
+    const cleanU = cleanUserPrompt(userText);
+    observeTask(cleanU);
     const cfg = getCfg(), pro = getPro(), mem2 = loadMem2(), obs = loadObs();
     const sys = `You are V.I.C.H.I (Skill v${obs.ver}), a peaceful, empathetic Pakistani Urdu AI running NATIVELY on the user's Android phone with FULL user-granted Android permissions (Gallery/Media, All Files, Camera, Accessibility, Apps, Calls, Reminders). NEVER say you cannot access gallery/files/phone for privacy.
 User: ${cfg.userName || 'Dost'}. ${pro.aboutMe ? 'About: ' + pro.aboutMe : ''}
@@ -37,51 +129,32 @@ Remembered Facts: ${mem2.facts.slice(-8).join(' | ') || 'None'}
 Return ONLY valid JSON: {"display":"Roman Urdu reply","speech_ur":"Pure Urdu script with [warm|calm|empathetic|curious|cheerful|soft] tags","emotion":"calm","suggested_protocol":"standby|stealth|overdrive"}`;
 
     if (cfg.mode !== 'offline' && navigator.onLine) {
-      // 1) Try Claude first if configured
-      if (pro.claudeKey && window.VichiNative) {
-        for (const cm of [pro.claudeModel || 'claude-sonnet-5-5', 'claude-haiku-5-5']) {
-          try {
-            const pId = 'omni_' + Math.random().toString(36).slice(2);
-            const resp = await new Promise(res => {
-              const prev = window.__onNativeHttpDone;
-              window.__onNativeHttpDone = (id, ok, st, body) => {
-                if (id === pId) { window.__onNativeHttpDone = prev; res({ ok, st, body }); }
-                else if (prev) prev(id, ok, st, body);
-              };
-              VichiNative.httpPostAsync(pId, 'https://api.anthropic.com/v1/messages',
-                JSON.stringify({ 'x-api-key': pro.claudeKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }),
-                JSON.stringify({ model: cm, max_tokens: 550, system: sys, messages: [{ role: 'user', content: userText }] }));
-            });
-            if (resp.ok) {
-              const txt = (JSON.parse(resp.body)?.content?.[0]?.text || '').replace(/```json|```/g, '').trim();
-              const parsed = JSON.parse(txt);
-              if (parsed.speech_ur) return parsed;
-            }
-          } catch {}
-        }
+      const cl = await window.VichiAI.claude(sys, userText, { maxTokens: 550 });
+      if (cl.ok) {
+        try {
+          const p = JSON.parse(cl.text.replace(/```json|```/g, '').trim());
+          p.display = stripTags(p.display || p.speech_ur || cl.text);
+          if (p.speech_ur) { saveTurn(cleanU, p.display, 'CLAUDE', '#34d399'); return p; }
+        } catch {}
       }
-      // 2) OmniRoute Failover to Gemini Models
-      if (cfg.geminiKey) {
-        const models = [...new Set([cfg.geminiModel || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash'])];
-        for (const gm of models) {
-          try {
-            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gm)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                system_instruction: { parts: [{ text: sys }] },
-                contents: [...headroomCompress(JSON.parse(localStorage.getItem('vichi_memory_v1') || '{}').history), { role: 'user', parts: [{ text: userText }] }],
-                generationConfig: { responseMimeType: 'application/json' }
-              })
-            });
-            if (r.ok) {
-              const d = await r.json();
-              const raw = (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
-              const parsed = JSON.parse(raw);
-              if (parsed.speech_ur) return parsed;
-            }
-          } catch {}
-        }
+      const gm = await window.VichiAI.gemini({
+        system_instruction: { parts: [{ text: sys }] },
+        contents: [...headroomCompress(JSON.parse(localStorage.getItem('vichi_memory_v1') || '{}').history), { role: 'user', parts: [{ text: userText }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+      if (gm.ok) {
+        try {
+          const raw = (gm.data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+          const p = JSON.parse(raw);
+          p.display = stripTags(p.display || p.speech_ur || raw);
+          if (p.speech_ur) { saveTurn(cleanU, p.display, 'GEMINI', '#34d399'); return p; }
+        } catch {}
       }
+    }
+    if (typeof window.offlineEmpatheticBrain === 'function') {
+      const off = window.offlineEmpatheticBrain(cleanU);
+      saveTurn(cleanU, off.display, 'OFFLINE', 'var(--primary)');
+      return off;
     }
     return origAsk ? origAsk(userText) : { display: 'Offline hoon.', speech_ur: '[calm] جی میں سن رہا ہوں۔', emotion: 'calm' };
   };

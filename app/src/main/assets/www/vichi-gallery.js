@@ -49,12 +49,11 @@
         if (!pr) return;
         log('AI Photo Edit chal raha hai...', 'warn');
         try {
-          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=' + encodeURIComponent(key), {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: (window.VichiPromptPro ? VichiPromptPro.enhance(pr) : pr) }, { inlineData: { mimeType: 'image/jpeg', data: (full.ok && full.base64) ? full.base64 : item.b64 } }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } })
-          });
-          const d = await r.json(), part = d?.candidates?.[0]?.content?.parts?.find(x => x.inlineData?.data);
-          if (!part) return log('AI image wapas nahi aayi (HTTP ' + r.status + ')', 'err');
+          const imgParts = [{ text: (window.VichiPromptPro ? VichiPromptPro.enhance(pr) : pr) }, { inlineData: { mimeType: 'image/jpeg', data: (full.ok && full.base64) ? full.base64 : item.b64 } }];
+          const gr = window.VichiAI ? await VichiAI.imageEdit(imgParts) : { ok: false };
+          const d = gr.ok ? gr.data : await (await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: imgParts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) })).json();
+          const part = d?.candidates?.[0]?.content?.parts?.find(x => x.inlineData?.data);
+          if (!part) return log('AI image wapas nahi aayi (' + (gr.error || 'Try again') + ')', 'err');
           const sv = JSON.parse(N.saveBase64Photo(part.inlineData.data, 'VICHI_AI'));
           log(sv.ok ? 'AI Photo Saved: Pictures/VICHI/' + sv.name : 'Save failed', sv.ok ? 'vichi' : 'err');
           if (sv.ok) { showSingle({ uri: sv.uri, name: sv.name, b64: part.inlineData.data }); say('[cheerful] اے آئی ایڈٹ مکمل ہو کر گیلری میں محفوظ ہو گیا ہے۔', 'cheerful'); }
@@ -97,6 +96,7 @@
     const key = cfg().geminiKey; if (!key || !navigator.onLine) return null;
     const parts = [{ text: `Deeply analyze person, gender, hand/bodyparts, clothing, background, place, friends, objects or video moment matching: "${goal}". Inspect ${items.length} thumbnails (0..${items.length - 1}). Return ONLY JSON {"index": number (-1 if none), "reason_ur": "short Urdu reason"}.` }];
     items.forEach((it, idx) => { if (it.b64) { parts.push({ text: `Item ${idx} (${it.isVideo ? 'VIDEO' : 'PHOTO'} ${it.name}):` }); parts.push({ inlineData: { mimeType: 'image/jpeg', data: it.b64 } }); } });
+    if (window.VichiAI) { try { const vt = await VichiAI.vision(parts, { jsonMode: true }); if (vt) return JSON.parse(vt.replace(/```json|```/g, '').trim()); } catch {} }
     for (const m of [...new Set([cfg().geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])]) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -117,6 +117,20 @@
     if (/^(google\s*photos|gallery|photos?|pics?|tasveer|videos?)\s*(kholo|open|dikhao|show)$/i.test(goal.trim())) {
       openGrid(type, 0, []); return say('[warm] آپ کی پوری گیلری کھول دی ہے۔', 'warm');
     }
+    const kw = goal.replace(/\b(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|meri|mere|ek|wo|dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|kahan|hai|lao|chahiye|batao|jisme|jis\s*mein|wala|wali|se|mein|me|aur|ko|ka|ki|ke)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if ((!cfg().geminiKey || !navigator.onLine) && kw.length >= 3 && !/\d+\s*frame|shirt|selfie/i.test(kw)) {
+      const fast = JSON.parse(N.searchGalleryThumbs(type, kw.split(' ')[0], 0, 12));
+      if (fast.ok && fast.items && fast.items.length) {
+        log(`Filename match (${fast.items.length}): ${fast.items[0].name}`, 'vichi');
+        showSingle(fast.items[0], 'Name/Album match');
+        return say('[warm] تصویر مل گئی ہے، اسکرین پر دکھا رہا ہوں۔', 'warm');
+      }
+    }
+    if (!cfg().geminiKey || !navigator.onLine) {
+      log('Visual AI search ke liye Gemini Key aur internet chahiye — poori gallery khol raha hoon.', 'warn');
+      openGrid(type, 0, []);
+      return say('[calm] اے آئی سرچ کے لیے انٹرنیٹ اور جیمنی کی ضروری ہے، فی الحال پوری گیلری کھول دی ہے۔', 'calm');
+    }
     scanStop = false;
     document.getElementById('vgTitle').textContent = 'AI GALLERY SCAN...';
     document.getElementById('vgBody').innerHTML = '<div id="vgProg" style="margin-bottom:10px">Scanning all media...</div><button type="button" class="hud-btn danger" id="vgStopScan">STOP SCAN</button>';
@@ -124,7 +138,7 @@
     ov.classList.add('on');
     say('[calm] میں پوری گیلری اسکین کر کے ڈھونڈ رہا ہوں۔', 'calm');
 
-    for (let off = 0; !scanStop && off < 40; off += 10) {
+    for (let off = 0; !scanStop && off < 80; off += 10) {
       const r = JSON.parse(N.searchGalleryThumbs(type, '', off, 10));
       if (!r.ok || !r.items.length) break;
       const tot = r.totalCount || off + r.items.length;
@@ -145,8 +159,11 @@
   const prev = window.runCommand;
   window.runCommand = async function (raw) {
     const cmd = (raw || '').trim(), l = cmd.toLowerCase();
-    if (/(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|گیلری|تصویر).*(dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|jisme|jis\s*mein|wala|wali|ڈھونڈ|دکھا|کھول)/i.test(l) ||
-        /(dhoondo|dhundo|find|dikhao|nikalo|select|pick|ڈھونڈ).*(pic|photo|tasveer|video|gallery|تصویر)/i.test(l)) {
+    const isMediaEdit = /\b(edit|filter|bw|black|warm|cyber|bright|blur|studio|trim|cut|mute|compress|720)\b/i.test(l);
+    if (!isMediaEdit && (
+      /(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|selfie|گیلری|تصویر).*(dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|kahan|lao|chahiye|batao|jisme|jis\s*mein|wala|wali|frames?|ڈھونڈ|دکھا|کھول)/i.test(l) ||
+      /(dhoondo|dhundo|find|dikhao|nikalo|select|pick|lao|kahan|ڈھونڈ).*(pic|photo|tasveer|video|gallery|selfie|تصویر)/i.test(l)
+    )) {
       log('> ' + cmd, 'user'); return findInGallery(cmd);
     }
     return prev(raw);

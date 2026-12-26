@@ -39,7 +39,7 @@ class StorageSecurityManager(private val context: Context) {
             }
         }
         pendingDuplicates = toDelete
-        val wastedMB = String.format("%.2f", wastedBytes / (1024.0 * 1024.0))
+        val wastedMB = String.format(java.util.Locale.US, "%.2f", wastedBytes / (1024.0 * 1024.0))
         return JSONObject()
             .put("ok", true)
             .put("duplicateCount", toDelete.size)

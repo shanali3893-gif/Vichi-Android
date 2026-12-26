@@ -2,7 +2,7 @@
   var STRONG = /\b(open|launch|start|run|kholo|kholna|khol|kholein|kholiye|kholdo|chalao|chalana|chala|chalado)\b|کھولو|کھولیں|کھول|چلاؤ/i;
   var WEAK = /\bon\s*(kro|kr|karo|kar|kardo|do)\b|\bon\s+kar\s+do\b|آن\s*کرو/i;
   var OPENV = /\b(open|launch|kholo|khol|kholna|kholein|kholiye)\b|کھول/i;
-  var SKIP = /\b(torch|flash|flashlight|wifi|wi-fi|bluetooth|hotspot|airplane|mic|microphone|volume|brightness|bubble|wake|holo|holodesk|vision|scan|battery|silent|dnd|location|gps|nfc|panels?|settings|terminal|memory|notes?|reminders?|stealth|combat|overdrive|standby|protocol|diagnostic|voice|gallery|photos?|pics?|tasveer|tasveerein|videos?|perms|permissions?|calibrat\w*|lock|unlock|games?|website|webpage|reddit|translate|prompt|cinematic|nexus|skills?|youtube|yt|song|gaana|gana|singer|subscription|bore|growth|entertainment|tiktok|facebook|fb|twitter|telegram|threads|linkedin|snapchat|pinterest|simosa|zong|gmail|drive|docs|chatgpt|playstore|recorder|calendar|alarm|location|bluetooth|hotspot|screenshot|otp|steps|developer|battery|research|termux|eye\\s*comfort|screen\\s*record|screen\\s*cast|quick\\s*share|auto\\s*rotate|camera\\s*access|mic\\s*access|device\\s*control|user\\s*change|quick\\s*bar|quick\\s*setting|briefing|master\\s*agent|specialists?|knowledge|etransit|stopwatch|bedtime|shorts|cloudstream|cloud\\s*stream|anime|episode)\b/i;
+  var SKIP = /\b(torch|flash|flashlight|wifi|wi-fi|bluetooth|hotspot|airplane|mic|microphone|volume|brightness|bubble|wake|holo|holodesk|vision|scan|battery|silent|dnd|location|gps|nfc|panels?|settings|terminal|memory|notes?|reminders?|stealth|combat|overdrive|standby|protocol|diagnostic|voice|gallery|photos?|pics?|tasveer|tasveerein|videos?|perms|permissions?|calibrat\w*|lock|unlock|games?|website|webpage|reddit|translate|prompt|cinematic|nexus|skills?|youtube|yt|song|gaana|gana|singer|subscription|bore|growth|entertainment|tiktok|facebook|fb|twitter|telegram|threads|linkedin|snapchat|pinterest|simosa|zong|gmail|drive|docs|chatgpt|playstore|recorder|calendar|alarm|location|bluetooth|hotspot|screenshot|otp|steps|developer|battery|research|termux|eye\s*comfort|screen\s*record|screen\s*cast|quick\s*share|auto\s*rotate|camera\s*access|mic\s*access|device\s*control|user\s*change|quick\s*bar|quick\s*setting|briefing|master\s*agent|specialists?|knowledge|etransit|stopwatch|bedtime|shorts|cloudstream|cloud\s*stream|anime|episode)\b/i;
   var VERBS_G = /\b(open|launch|start|run|kholo|kholna|khol|kholein|kholiye|kholdo|chalao|chalana|chala|chalado|on)\b|کھولو|کھولیں|کھول|چلاؤ|آن/gi;
   var NOISE_G = /\b(kro|kr|karo|kar|kardo|do|de|ko|ka|ki|ke|mera|meri|mere|app|please|plz|zara|jaldi|bhai|vichi|hey|hy|hi|yaar|na)\b|کرو|کو|کا|کی|کے|میرا|میری/gi;
 
@@ -18,7 +18,7 @@
     var strong = STRONG.test(s), weak = !strong && WEAK.test(s);
     if (!strong && !weak) return false;
     if (SKIP.test(s)) return false;
-    /* MULTI_STEP_GUARD */ if (/\b(msg|message|send|bhejo|likho|type|scroll|reels|comment|like|follow|karke|krke|aur|mein|par)\b|میسج|بھیجو|سکرول/i.test(s)) return false;
+    /* MULTI_STEP_GUARD */ if (/\b(msg|message|send|bhejo|likho|type|scroll|reels|comment|comments|like|likes|follow|follows|notifications?|inbox|replies|search|dhoondo|dhundo|dikhao|kar|karke|krke|aur|mein|par)\b|میسج|بھیجو|سکرول/i.test(s)) return false;
     var N = window.VichiNative;
     if (!N || !N.findApps || !N.openApp) return false;
     var target = clean(s);

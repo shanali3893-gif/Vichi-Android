@@ -96,7 +96,10 @@ class MainActivity : AppCompatActivity() {
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread { request.grant(request.resources) }
+                runOnUiThread {
+                    if (request.origin?.host == "appassets.androidplatform.net") request.grant(request.resources)
+                    else request.deny()
+                }
             }
         }
 

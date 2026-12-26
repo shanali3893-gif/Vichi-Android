@@ -1,0 +1,82 @@
+package com.vichi.assistant
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+
+object VichiAiClient {
+    private val cooldown = ConcurrentHashMap<String, Long>()
+    private val GEMINI_POOL = listOf(
+        "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+        "gemini-3.8-flash", "gemini-omni-1.2-flash", "gemini-4-hydrogen",
+        "gemini-helium", "gemini-pro-latest", "antigravity-preview-09-2026"
+    )
+    private val CLAUDE_POOL = listOf("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5")
+
+    fun callAi(prompt: String, cfg: JSONObject, jsonMode: Boolean): String? = callAi(
+        prompt,
+        cfg.optString("geminiKey"),
+        cfg.optString("geminiModel", "gemini-3.5-flash-lite"),
+        cfg.optString("claudeKey"),
+        cfg.optString("claudeModel", "claude-sonnet-5-5"),
+        jsonMode
+    )
+
+    fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true): String? {
+        val now = System.currentTimeMillis()
+        if (gKey.isNotBlank()) {
+            val all = (listOf(gModel) + GEMINI_POOL).filter { it.isNotBlank() }.distinct()
+            val ready = all.filter { (cooldown[it] ?: 0L) <= now }.ifEmpty { all.take(2) }.take(5)
+            for (model in ready) {
+                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                if (jsonMode) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+                val (http, res) = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
+                val jo = try { JSONObject(res) } catch (_: Exception) { null }
+                val apiErr = jo?.optJSONObject("error")?.optInt("code", 0) ?: 0
+                val code = if (http in 200..299 && apiErr == 0) 200 else if (apiErr != 0) apiErr else http
+                if (code == 200) {
+                    val t = jo?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                    if (!t.isNullOrBlank()) return t
+                }
+                when (code) {
+                    429, 503 -> cooldown[model] = System.currentTimeMillis() + 60_000L
+                    400, 404 -> cooldown[model] = System.currentTimeMillis() + 3_600_000L
+                    401, 403 -> break
+                }
+            }
+        }
+        if (cKey.isNotBlank()) {
+            for (cm in (listOf(cModel) + CLAUDE_POOL).filter { it.isNotBlank() }.distinct().take(2)) {
+                val body = JSONObject().put("model", cm).put("max_tokens", 600).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                val (http, res) = post("https://api.anthropic.com/v1/messages", mapOf("x-api-key" to cKey, "anthropic-version" to "2023-06-01", "content-type" to "application/json"), body.toString())
+                if (http in 200..299) {
+                    val t = try { JSONObject(res).optJSONArray("content")?.optJSONObject(0)?.optString("text") } catch (_: Exception) { null }
+                    if (!t.isNullOrBlank()) return t
+                }
+                if (http in listOf(401, 403)) break
+            }
+        }
+        return null
+    }
+
+    private fun post(urlStr: String, hdrs: Map<String, String>, body: String): Pair<Int, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 12000; readTimeout = 25000; doOutput = true
+                hdrs.forEach { (k, v) -> setRequestProperty(k, v) }
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            val code = conn.responseCode
+            val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+            code to txt
+        } catch (_: Exception) {
+            0 to ""
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+}

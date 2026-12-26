@@ -56,8 +56,9 @@ class VichiNotifBrainService : NotificationListenerService() {
         // 2. Proactive Schedule / Alarm Detection ("kal subha 6 baje..." -> suggest 5 AM alarm)
         val timeM = Regex("(?i)(kal|tomorrow|subha|morning).*?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|baje|bhaje)?").find(full)
         if (timeM != null) {
-            val hr = timeM.groupValues[2].toIntOrNull() ?: 6
-            val alarmHr = (hr - 1).coerceAtLeast(0)
+            var hr = timeM.groupValues[2].toIntOrNull() ?: 6
+            if (Regex("(?i)pm|sham|shaam|raat").containsMatchIn(timeM.value) && hr in 1..11) hr += 12
+            val alarmHr = (hr - 1).coerceIn(0, 23)
             lastSuggestedAlarm = "$alarmHr:00|$title|$text"
             MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('alarm', ${JSONObject.quote(lastSuggestedAlarm)});")
         }

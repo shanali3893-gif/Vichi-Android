@@ -72,7 +72,8 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         // Dedicated agents work even offline; AI loop checks keys internally if needed
         stop()
         val showB = ctx.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).getBoolean("bubble_while_work", true)
-        if (showB && !VichiBubbleService.isRunning && android.provider.Settings.canDrawOverlays(ctx)) {
+        val hasMicB = android.os.Build.VERSION.SDK_INT < 34 || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (showB && hasMicB && !VichiBubbleService.isRunning && android.provider.Settings.canDrawOverlays(ctx)) {
             try { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, VichiBubbleService::class.java)) } catch (_: Exception) {}
         }
         isRunning = true
@@ -195,46 +196,6 @@ Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll
         }
     }
 
-    private fun callAiRaw(prompt: String, cfg: JSONObject, jsonMode: Boolean): String? {
-        val gKey = cfg.optString("geminiKey")
-        if (gKey.isNotBlank()) {
-            val sel = cfg.optString("geminiModel", "gemini-3.5-flash-lite").ifBlank { "gemini-3.5-flash-lite" }
-            val models = listOf(sel, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
-            for (model in models) {
-                for (attempt in 0..1) {
-                    try {
-                        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                        if (jsonMode) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-                        val res = httpPost("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
-                        val jo = JSONObject(res)
-                        val code = jo.optJSONObject("error")?.optInt("code", 0) ?: 0
-                        if ((code == 503 || code == 429) && attempt == 0) { Thread.sleep(900); continue }
-                        val t = jo.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                        if (!t.isNullOrBlank()) return t
-                        break
-                    } catch (_: Exception) { break }
-                }
-            }
-        }
-        val cKey = cfg.optString("claudeKey")
-        if (cKey.isNotBlank()) {
-            try {
-                val cModel = cfg.optString("claudeModel", "claude-sonnet-5-5").ifBlank { "claude-sonnet-5-5" }
-                val body = JSONObject().put("model", cModel).put("max_tokens", 600).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-                val res = httpPost("https://api.anthropic.com/v1/messages", mapOf("x-api-key" to cKey, "anthropic-version" to "2023-06-01", "content-type" to "application/json"), body.toString())
-                return JSONObject(res).optJSONArray("content")?.optJSONObject(0)?.optString("text")
-            } catch (_: Exception) {}
-        }
-        return null
-    }
-
-    private fun httpPost(urlStr: String, hdrs: Map<String, String>, body: String): String {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 15000; readTimeout = 30000; doOutput = true
-            hdrs.forEach { (k, v) -> setRequestProperty(k, v) }
-        }
-        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
-        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        return stream?.bufferedReader()?.readText() ?: ""
-    }
+    private fun callAiRaw(prompt: String, cfg: JSONObject, jsonMode: Boolean): String? =
+        VichiAiClient.callAi(prompt, cfg, jsonMode)
 }

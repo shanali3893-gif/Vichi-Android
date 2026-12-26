@@ -62,7 +62,7 @@
       if (np && N.appLockSetPin(np)) log('PIN update ho gaya!', 'vichi');
     };
     const srch = document.getElementById('valSrch');
-    srch.oninput = () => { searchQ = srch.value.trim().toLowerCase(); render(); const el = document.getElementById('valSrch'); el?.focus(); };
+    srch.oninput = () => { searchQ = srch.value.trim().toLowerCase(); const fl = (stData.apps || []).filter(a => !searchQ || a.label.toLowerCase().includes(searchQ)); const listEl = document.getElementById('valList'); if (listEl) { listEl.innerHTML = fl.map(a => `<div class="val-row"><span>${a.label}</span><button type="button" class="hud-btn ${a.locked ? 'active' : ''}" data-lk="${a.pkg}" data-st="${a.locked ? 1 : 0}">${a.locked ? 'LOCKED' : 'OPEN'}</button></div>`).join(''); listEl.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { N.appLockToggle(b.getAttribute('data-lk'), b.getAttribute('data-st') !== '1'); render(); }; }); } };
     body.querySelectorAll('[data-lk]').forEach(b => {
       b.onclick = () => {
         const pkg = b.getAttribute('data-lk'), next = b.getAttribute('data-st') !== '1';

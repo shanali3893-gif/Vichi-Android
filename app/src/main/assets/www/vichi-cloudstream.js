@@ -55,11 +55,8 @@
     if (c.geminiKey && navigator.onLine) {
       try {
         const pr = `User wants a movie/anime/series on CloudStream (audio=${b.audio}). Movies:${b.movies.join(',')} Anime:${b.anime.join(',')} Series:${b.series.join(',')}. Pick ONE best title. Return JSON: {"title":"exact title","reason_ur":"short Urdu line"}`;
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(c.geminiKey)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: pr }] }], generationConfig: { responseMimeType: 'application/json' } })
-        });
-        if (r.ok) { const j = JSON.parse(((await r.json())?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim()); pick = j.title || ''; reason = j.reason_ur || ''; }
+        const raw = window.VichiAI ? await VichiAI.askText(pr, { jsonMode: true }) : '';
+        if (raw) { const j = JSON.parse(raw.replace(/```json|```/g, '').trim()); pick = j.title || ''; reason = j.reason_ur || ''; }
       } catch {}
     }
     if (!pick) { const all = b.anime.concat(b.movies, b.series); pick = all[Math.floor(Math.random() * Math.min(5, all.length))] || 'Black Clover'; reason = `آپ کی لسٹ سے "${pick}" چلا رہا ہوں۔`; }

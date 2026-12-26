@@ -3,24 +3,30 @@
   const load = () => {
     try {
       const a = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(a) && a.length ? a : [{ id: 'ag_1', name: 'Agent 1', source: '', prompt: '', enabled: true, status: 'EMPTY' }];
-    } catch { return [{ id: 'ag_1', name: 'Agent 1', source: '', prompt: '', enabled: true, status: 'EMPTY' }]; }
+      if (Array.isArray(a) && a.length) {
+        return a.map(x => (x && x.status === 'FETCHING...') ? Object.assign({}, x, { status: x.prompt ? 'READY' : 'TAP LOAD TO RETRY' }) : x);
+      }
+    } catch {}
+    return [{ id: 'ag_1', name: 'Agent 1', source: '', prompt: '', enabled: true, status: 'EMPTY' }];
   };
   const save = (arr) => localStorage.setItem(KEY, JSON.stringify(arr));
   const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
   function nativeGetText(url) {
     return new Promise((res) => {
+      let settled = false;
+      const done = (v) => { if (!settled) { settled = true; res(v); } };
+      setTimeout(() => done({ ok: false, st: 408, body: 'Request timeout' }), 15000);
       if (window.VichiNative && VichiNative.httpGetAsync) {
         const id = 'ag_' + Math.random().toString(36).slice(2);
-        if (window.__vichiHttpMap) window.__vichiHttpMap.set(id, res);
+        window.__vichiHttpMap = window.__vichiHttpMap || new Map();
+        window.__vichiHttpMap.set(id, done);
         VichiNative.httpGetAsync(id, url);
       } else {
-        fetch(url).then(async r => res({ ok: r.ok, st: r.status, body: await r.text() })).catch(e => res({ ok: false, st: 0, body: e.message }));
+        fetch(url).then(async r => done({ ok: r.ok, st: r.status, body: await r.text() })).catch(e => done({ ok: false, st: 0, body: e.message }));
       }
     });
   }
-
   function cleanExtracted(raw) {
     let txt = String(raw || '');
     if (/<html|<body/i.test(txt)) {

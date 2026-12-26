@@ -15,6 +15,7 @@
   }
 
   async function askTextAI(prompt) {
+    if (window.VichiAI) { const t = await VichiAI.askText(prompt); if (t) return t; }
     const c = cfg(), p = pro();
     if (c.geminiKey && navigator.onLine) {
       for (const m of [...new Set([c.geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])]) {

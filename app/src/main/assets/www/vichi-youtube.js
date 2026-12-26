@@ -36,6 +36,10 @@
 
   function runYtAgent(goal) {
     learnTopic(goal);
+    if (N.isAccessibilityEnabled && !N.isAccessibilityEnabled() && !/^__yt_pick:/i.test(goal) && !/(skip\s*ad|subs|sync|shorts|notification|comment)/i.test(goal)) {
+      const q = goal.replace(/\b(youtube|yt|par|pe|mein|me|play|chalao|lagao|search|karo|kro|official song|vocals only)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+      if (q && N.playMediaQuery) { N.playMediaQuery(q); return say('[warm] یوٹیوب میں سرچ کھول رہا ہوں، آٹو پلے کے لیے ایکسیسیبلٹی آن کریں۔', 'warm'); }
+    }
     const res = JSON.parse(N.startAgent(goal, cfgJson()));
     if (!res.ok) { log(res.message || 'Accessibility ON karein.', 'warn'); say('[serious] پہلے ایکسیسیبلٹی آن کریں۔', 'serious'); }
   }
@@ -56,7 +60,8 @@
     let pick = '', reason = '';
     if (c.geminiKey && navigator.onLine) {
       try {
-        const pr = `User is bored and doesn't know what to watch (hour=${hr}, musicPref=${b.musicPref}).
+        if (window.VichiAI) { const qt = await VichiAI.askText(`Pick best YouTube query (hour=${hr}, music=${b.musicPref}). Growth:${b.growth.join(',')} Ent:${b.entertainment.join(',')}. Return ONLY JSON: {"query":"search query","reason_ur":"1 short Urdu line"}`, { jsonMode: true }); if (qt) { const j = JSON.parse(qt.replace(/```json|```/g, '').trim()); pick = j.query || ''; reason = j.reason_ur || ''; } }
+        if (!pick) { const pr = `User is bored and doesn't know what to watch (hour=${hr}, musicPref=${b.musicPref}).
 Growth list: ${b.growth.join(', ')}
 Entertainment list: ${b.entertainment.join(', ')}
 Recent history: ${b.learned.slice(-6).map(x => x.q).join(', ')}
@@ -68,7 +73,7 @@ Pick the single best video/song search query right now (respecting musicPref if 
         if (r.ok) {
           const j = JSON.parse(((await r.json())?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
           pick = j.query || ''; reason = j.reason_ur || '';
-        }
+        } }
       } catch {}
     }
     if (!pick) {

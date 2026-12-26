@@ -144,24 +144,6 @@ Return ONLY JSON: {"query":"search query","action":"play|search|shorts|download"
         bridge.speakFromBg(if (minute > 0) "ویڈیو پلے ہو گئی ہے۔ آپ کا سین تقریباً $minute منٹ پر ہے۔" else "یوٹیوب ویڈیو چلا دی ہے۔")
     }
 
-    internal fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String): String? {
-        if (gKey.isNotBlank()) for (m in listOf(gModel.ifBlank { "gemini-3.5-flash-lite" }, "gemini-2.5-flash").distinct()) try {
-            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt))))).put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-            val res = post("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
-            val t = JSONObject(res).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-            if (!t.isNullOrBlank()) return t
-        } catch (_: Exception) {}
-        if (cKey.isNotBlank()) try {
-            val body = JSONObject().put("model", cModel.ifBlank { "claude-sonnet-5-5" }).put("max_tokens", 350).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-            val res = post("https://api.anthropic.com/v1/messages", mapOf("x-api-key" to cKey, "anthropic-version" to "2023-06-01", "content-type" to "application/json"), body.toString())
-            return JSONObject(res).optJSONArray("content")?.optJSONObject(0)?.optString("text")
-        } catch (_: Exception) {}
-        return null
-    }
-
-    private fun post(u: String, h: Map<String, String>, b: String): String {
-        val c = (URL(u).openConnection() as HttpURLConnection).apply { requestMethod = "POST"; connectTimeout = 15000; readTimeout = 25000; doOutput = true; h.forEach { (k, v) -> setRequestProperty(k, v) } }
-        OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(b) }
-        return (if (c.responseCode in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
-    }
+    internal fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String): String? =
+        VichiAiClient.callAi(prompt, gKey, gModel, cKey, cModel, prompt.contains("ONLY JSON", ignoreCase = true))
 }

@@ -43,7 +43,8 @@ class VichiBubbleService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!Settings.canDrawOverlays(this) || (Build.VERSION.SDK_INT >= 34 && !hasMic)) { stopSelf(); return }
         startFgBubble(); isRunning = true; activeBubble = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         d = resources.displayMetrics.density

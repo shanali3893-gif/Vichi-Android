@@ -37,10 +37,8 @@
     log('Termux ke liye khud feature code likh raha hoon...', 'warn');
     try {
       const pr = `Generate a compact safe bash/python Termux command to add this feature to ~/VichiAndroid: "${req}". Return ONLY raw bash script.`;
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(c.geminiKey)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: pr }] }] })
-      });
-      const code = ((await r.json())?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```[a-z]*|```/gi, '').trim();
+      const txt = window.VichiAI ? await VichiAI.askText(pr) : await (await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(c.geminiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: pr }] }] }) })).json().then(d => d?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+      const code = txt.replace(/```[a-z]*|```/gi, '').trim();
       if (code) N.sendPatchToTermux(code);
     } catch (e) { log('Code gen error: ' + e.message, 'err'); }
   }
@@ -108,8 +106,10 @@
       log('> ' + cmd, 'user'); return selfGeneratePatch(cmd);
     }
 
-    if (/(key\s*bar|quick\s*setting|user\s*change|mic\s*access|camera\s*access|device\s*control|flashlight|stopwatch|bedtime|etransit|file\s*manager|create.*contact|report\s*spam|screenshot|location|bluetooth|hotspot|airplane|auto\s*rotate|dnd|do not disturb|eye\s*comfort|screen\s*record|screen\s*cast|quick\s*share|developer\s*option|gaming\s*setting|battery.*(optimize|faltu|drain)|simosa|zong|gmail|email|drive|docs|manga|camera.*(night|slow|portrait|pro|qr|time lapse|shutter|120fps)|sound\s*recorder|audio\s*record|chatgpt|play\s*store|playstore|youtube\s*music|yt\s*music|direction|rasta|user\s*change|switch\s*user|etransit|t-cash|stopwatch|bedtime|contacts?.*(create|new|search)|file\s*manager)/i.test(l)) {
+    const isSysAction = /(screenshot|key\s*bar|quick\s*setting|simosa|zong|etransit|t-cash|user\s*change|switch\s*user|developer\s*option|gaming\s*setting|kholo|open|on|off|band|chalu|toggle|clean|spam|delete|search|dikhao|check|otp|install|update|edit|photo|start|mode|setting|pucho|poochho|storage|optimize|drain|karo|kro|rasta|direction)/i.test(l);
+    if (isSysAction && /(key\s*bar|quick\s*setting|user\s*change|mic\s*access|camera\s*access|device\s*control|flashlight|stopwatch|bedtime|etransit|file\s*manager|create.*contact|report\s*spam|screenshot|location|bluetooth|hotspot|airplane|auto\s*rotate|dnd|do not disturb|eye\s*comfort|screen\s*record|screen\s*cast|quick\s*share|developer\s*option|gaming\s*setting|battery.*(optimize|faltu|drain)|simosa|zong|gmail|email|drive|docs|manga|camera.*(night|slow|portrait|pro|qr|time lapse|shutter|120fps)|sound\s*recorder|audio\s*record|chatgpt|play\s*store|playstore|youtube\s*music|yt\s*music|direction|rasta|user\s*change|switch\s*user|etransit|t-cash|stopwatch|bedtime|contacts?.*(create|new|search)|file\s*manager)/i.test(l)) {
       log('> ' + cmd, 'user');
+      if (/(direction|rasta)/i.test(l) && N.isAccessibilityEnabled && !N.isAccessibilityEnabled() && N.openMap) { const dest = cmd.replace(/\b(google|maps?|direction|directions|rasta|dikhao|batao|ka|ki|ke|to|par)\b/gi, ' ').trim(); if (dest) { N.openMap(dest); return say('[warm] گوگل میپس پر راستہ کھول رہا ہوں۔', 'warm'); } }
       const res = JSON.parse(N.startAgent(cmd, cfgJson()));
       if (!res.ok) { log(res.message || 'Accessibility ON karein.', 'warn'); say('[serious] پہلے ایکسیسیبلٹی آن کریں۔', 'serious'); }
       return;

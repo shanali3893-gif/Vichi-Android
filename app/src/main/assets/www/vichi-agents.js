@@ -12,10 +12,12 @@
   const say = (u, e = 'calm') => window.speak && window.speak(u, e);
 
   // 1. Native HTTP Promise Bridge (Claude & Web)
-  const httpWaiters = new Map();
+  const httpWaiters = window.__vichiHttpMap = window.__vichiHttpMap || new Map();
+  const prevHttpDone = window.__onNativeHttpDone;
   window.__onNativeHttpDone = (reqId, ok, status, body) => {
     const fn = httpWaiters.get(reqId);
-    if (fn) { httpWaiters.delete(reqId); fn({ ok, status, body }); }
+    if (fn) { httpWaiters.delete(reqId); fn({ ok, status, st: status, body }); return; }
+    if (prevHttpDone) prevHttpDone(reqId, ok, status, body);
   };
   const nativePost = (url, headers, bodyObj) => new Promise((res) => {
     const id = 'p_' + Math.random().toString(36).slice(2);
@@ -30,6 +32,7 @@
 
   async function callClaude(sys, userText, modelOverride) {
     const p = loadPro();
+    if (window.VichiAI && p.claudeKey) { const r = await VichiAI.claude(sys + (p.aboutMe ? '\nUser Memory: ' + p.aboutMe : ''), userText, { model: modelOverride }); if (r.ok) return r.text; }
     if (!p.claudeKey) throw new Error('Settings mein Claude API Key daalein');
     const r = await nativePost('https://api.anthropic.com/v1/messages', {
       'x-api-key': p.claudeKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'
@@ -43,6 +46,7 @@
   }
 
   async function callGemini(model, payload) {
+    if (window.VichiAI) { const r = await VichiAI.gemini(payload, { model }); if (r.ok) return r.data; throw new Error(r.error || 'Gemini error'); }
     const key = getCfg().geminiKey;
     if (!key) throw new Error('Settings mein Gemini API Key daalein');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;

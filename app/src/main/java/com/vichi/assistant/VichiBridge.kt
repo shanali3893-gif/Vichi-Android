@@ -49,7 +49,7 @@ class VichiBridge(private val activity: MainActivity) {
         })
     }
 
-    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "4.2").toString()
+    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "6.0").toString()
 
     @JavascriptInterface fun torch(state: String): String {
         return try {
@@ -119,6 +119,15 @@ class VichiBridge(private val activity: MainActivity) {
     } catch (e: Exception) { err(e.message ?: "Maps error") }
     }
 
+    @JavascriptInterface fun openUrl(url: String): String {
+        return try {
+            val u = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+            try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage("com.android.chrome").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            JSONObject().put("ok", true).toString()
+        } catch (e: Exception) { err(e.message ?: "URL open failed") }
+    }
+
     @JavascriptInterface fun playMediaQuery(query: String): String {
         return try {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -165,7 +174,10 @@ class VichiBridge(private val activity: MainActivity) {
             activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${activity.packageName}")))
             return err("Display over other apps permission allow karein")
         }
-        activity.startService(Intent(activity, VichiBubbleService::class.java))
+        if (Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(activity, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return err("Bubble ke liye pehle Microphone permission allow karein")
+        }
+        ContextCompat.startForegroundService(activity, Intent(activity, VichiBubbleService::class.java))
         return JSONObject().put("ok", true).toString()
     }
     @JavascriptInterface fun stopBubble(): String { activity.stopService(Intent(activity, VichiBubbleService::class.java)); return JSONObject().put("ok", true).toString() }
@@ -321,7 +333,7 @@ class VichiBridge(private val activity: MainActivity) {
             speakFromBg("کروم میں کھول رہا ہوں۔")
             return
         }
-        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis)|app\\s*lock|lock\\s*karo|unlock\\s*karo|gallery|tasveer|photo.*(dhoondo|dikhao|kholo))", RegexOption.IGNORE_CASE).containsMatchIn(l)
+        val selfUi = Regex("(holo\\s*desk|holo\\s*disk|holidays?|hollow\\s*desk|halo\\s*desk|settings?|perms|permissions?|panels?|scan|vision|wake|bubble|calibrat|apps?\\s*dikhao|downloads?\\s*(scan|clean|organis)|app\\s*lock|lock\\s*karo|unlock\\s*karo|gallery|tasveer|photo.*(dhoondo|dikhao|kholo)|youtube\\s*(hub|list)|cloudstream\\s*(hub|list)|master\\s*agent|briefing)", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (selfUi) {
             activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({

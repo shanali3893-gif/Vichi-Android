@@ -576,7 +576,8 @@
           const j = await r.json();
           if (j.ok) data = j.data;
         } else {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=${encodeURIComponent(config.geminiKey)}`;
+          for (const tm of ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${tm}:generateContent?key=${encodeURIComponent(config.geminiKey)}`;
           const ctrl = new AbortController();
           const tid = setTimeout(() => ctrl.abort(), 12000);
           try {
@@ -587,8 +588,9 @@
                 generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: config.geminiVoice || 'Charon' } } } }
               })
             });
-            if (res.ok) data = await res.json();
-          } finally { clearTimeout(tid); }
+            if (res.ok) { data = await res.json(); break; }
+            if (![404, 429, 503].includes(res.status)) break;
+          } finally { clearTimeout(tid); } }
         }
         if (!data || myToken !== speechQueueToken) return false;
         const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
@@ -724,7 +726,7 @@
       clearTimeout(micRestartTimer);
       try { if (recognition) recognition.stop(); } catch {}
       const btn = document.getElementById('btnMic');
-      btn.textContent = 'MIC: OFF'; btn.classList.remove('active');
+      if (btn) { btn.textContent = 'MIC: OFF'; btn.classList.remove('active'); }
       if (!isSpeaking) document.getElementById('coreStatus').textContent = `MARK I // ${currentProtocol.name}`;
     }
 
@@ -800,8 +802,7 @@
       try {
         recognition.start();
         micDesired = true;
-        btn.textContent = 'MIC: LIVE';
-        btn.classList.add('active');
+        if (btn) { btn.textContent = 'MIC: LIVE'; btn.classList.add('active'); }
         document.getElementById('coreStatus').textContent = 'LISTENING...';
         SoundFX.confirm();
         logTerminal(`Mic ON (${recognition.lang}). Bolein...`);
@@ -1024,20 +1025,26 @@ Return ONLY valid JSON:
         if (!j.ok) throw new Error(j.error || 'Proxy error');
         data = j.data;
       } else {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(config.geminiKey)}`;
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 14000);
-        try {
-          const res = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          data = await res.json();
-        } finally { clearTimeout(tid); }
+        const models = [...new Set([config.geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'])];
+        let lastErr = null;
+        for (const gm of models) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gm)}:generateContent?key=${encodeURIComponent(config.geminiKey)}`;
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 14000);
+          try {
+            const res = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (res.ok) { data = await res.json(); break; }
+            lastErr = new Error(`HTTP ${res.status}`);
+            if (![404, 429, 500, 503].includes(res.status)) throw lastErr;
+          } finally { clearTimeout(tid); }
+        }
+        if (!data) throw (lastErr || new Error('Gemini unavailable'));
       }
 
       let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
       const parsed = JSON.parse(rawText);
-      if (!parsed.display) parsed.display = stripProsodyTags(parsed.speech_ur || rawText);
+      parsed.display = stripProsodyTags(parsed.display || parsed.speech_ur || rawText);
       if (!parsed.speech_ur) parsed.speech_ur = `[calm] ${parsed.display}`;
       return parsed;
     }
@@ -1085,7 +1092,7 @@ Return ONLY valid JSON:
         }
         const aiRes = await askBrain(cmd);
         if (aiRes.suggested_protocol && PROTOCOLS[aiRes.suggested_protocol]) setProtocol(aiRes.suggested_protocol, true);
-        logTerminal(aiRes.display);
+        logTerminal(stripProsodyTags(aiRes.display));
         await speak(aiRes.speech_ur, aiRes.emotion);
       } catch (err) { logTerminal(`Error: ${err.message}`, 'err'); }
     };
@@ -1361,7 +1368,7 @@ Return ONLY valid JSON:
 
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
     checkBridge();
-    logTerminal('V.I.C.H.I. v3 tayyar hai! Continuous ke liye MIC ya one-tap ke liye SPEAK dabayein.');
+    logTerminal('V.I.C.H.I. v6.0 tayyar hai! Bolne ke liye SPEAK dabayein.');
   </script>
 <script src="./vichi-native.js"></script>
 <script src="./vichi-agents.js"></script>

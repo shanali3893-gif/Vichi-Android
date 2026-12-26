@@ -99,14 +99,23 @@ object DeviceQuickController {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         if (sensor == null) { onSteps(-1); return }
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent?) {
-                sm.unregisterListener(this)
-                onSteps(e?.values?.firstOrNull()?.toInt() ?: 0)
+                if (done.compareAndSet(false, true)) {
+                    sm.unregisterListener(this)
+                    onSteps(e?.values?.firstOrNull()?.toInt() ?: 0)
+                }
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
         sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (done.compareAndSet(false, true)) {
+                sm.unregisterListener(listener)
+                onSteps(-1)
+            }
+        }, 3000L)
     }
 
     fun openDevOptions(ctx: Context, bridge: VichiBridge) {

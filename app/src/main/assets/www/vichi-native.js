@@ -74,7 +74,23 @@
     }, true);
   });
 
-  // 3. Native & ElevenLabs TTS Hook /* ELEVEN_AUTO_V2 */
+  // 3. Native & ElevenLabs TTS Hook /* ELEVEN_AUTO_V3 */
+  let activeElevenAudio = null;
+  const setSpeakUi = (on) => {
+    try { if (typeof isSpeaking !== 'undefined') isSpeaking = !!on; } catch {}
+    const cs = document.getElementById('coreStatus');
+    if (cs) cs.textContent = on ? 'SPEAKING // TAP TO STOP' : 'MARK I // READY';
+  };
+  const prevTtsDone = window.__onNativeTtsDone;
+  window.__onNativeTtsDone = () => { setSpeakUi(false); if (prevTtsDone) prevTtsDone(); };
+  const origStopSpeech = window.stopAllSpeech;
+  window.stopAllSpeech = function () {
+    if (activeElevenAudio) { try { activeElevenAudio.pause(); activeElevenAudio.src = ''; } catch {} activeElevenAudio = null; }
+    try { VichiNative.ttsStop(); } catch {}
+    setSpeakUi(false);
+    if (origStopSpeech) origStopSpeech();
+  };
+
   async function playElevenDirect(text, key, voiceId) {
     const url = 'https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId.trim());
     const call = (modelId) => fetch(url, {
@@ -84,34 +100,28 @@
     });
     let r = await call('eleven_multilingual_v2');
     if (r.status === 400 || r.status === 422) r = await call('eleven_flash_v2_5');
-    if (!r.ok) {
-      let detail = ''; try { detail = (await r.text()).slice(0, 90); } catch {}
-      throw new Error('HTTP ' + r.status + ' ' + detail);
-    }
-    const blob = await r.blob();
-    const aUrl = URL.createObjectURL(blob);
+    if (!r.ok) { let d = ''; try { d = (await r.text()).slice(0, 90); } catch {} throw new Error('HTTP ' + r.status + ' ' + d); }
+    const aUrl = URL.createObjectURL(await r.blob());
     return await new Promise((resolve) => {
       const a = new Audio(aUrl);
-      a.onended = () => { URL.revokeObjectURL(aUrl); resolve(true); };
-      a.onerror = () => { URL.revokeObjectURL(aUrl); resolve(false); };
-      a.play().catch(() => { URL.revokeObjectURL(aUrl); resolve(false); });
+      activeElevenAudio = a; setSpeakUi(true);
+      const done = (ok) => { if (activeElevenAudio === a) activeElevenAudio = null; URL.revokeObjectURL(aUrl); setSpeakUi(false); resolve(ok); };
+      a.onended = () => done(true); a.onerror = () => done(false);
+      a.play().catch(() => done(false));
     });
   }
 
   window.speak = async function (taggedUrdu, emo) {
+    if (typeof SoundFX !== 'undefined' && !SoundFX.isEnabled()) return;
     const cfg = getCfg();
     const plain = String(taggedUrdu || '').replace(/\[(calm|warm|empathetic|curious|cheerful|serious|soft)\]/gi, '').replace(/\s+/g, ' ').trim();
     if (!plain) return;
+    window.stopAllSpeech();
     if ((cfg.voiceEngine === 'elevenlabs' || cfg.voiceEngine === 'auto') && cfg.elevenKey && cfg.elevenVoice && navigator.onLine) {
-      try {
-        if (await playElevenDirect(plain, cfg.elevenKey, cfg.elevenVoice)) return;
-      } catch (e) {
-        if (!window.__elevenWarned) {
-          window.__elevenWarned = true;
-          log('ElevenLabs Voice ID issue (' + e.message + ') - system voice chal rahi hai.', 'warn');
-        }
-      }
+      try { if (await playElevenDirect(plain, cfg.elevenKey, cfg.elevenVoice)) return; }
+      catch (e) { if (!window.__elevenWarned) { window.__elevenWarned = true; log('ElevenLabs issue (' + e.message + ') - system voice active.', 'warn'); } }
     }
+    setSpeakUi(true);
     VichiNative.ttsSpeak(plain, 0.96, 0.92);
   };
 
@@ -127,6 +137,7 @@
   };
 
   async function geminiCall(model, body) {
+    if (window.VichiAI) { const r = await VichiAI.gemini(body, { model, pool: /image/i.test(model) ? ['gemini-3.1-flash-image', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'] : undefined }); if (r.ok) return r.data; throw new Error(r.error || 'Gemini error'); }
     const key = getCfg().geminiKey;
     if (!key) throw new Error('Settings mein Gemini API key daalein');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
@@ -209,8 +220,7 @@
       const dom = cmd.match(/([a-z0-9-]+\.(?:com|pk|io|org|net|ai)(?:\/\S*)?)/i)?.[1];
       const q = cmd.replace(/\b(search|in|on|chrome|browser|website|site|karo|kro|open|google)\b/gi, ' ').trim();
       const url = dom ? 'https://' + dom : 'https://www.google.com/search?q=' + encodeURIComponent(q || cmd);
-      VichiNative.openApp('com.android.chrome', 'Chrome');
-      window.open(url, '_blank');
+      if (VichiNative.openUrl) VichiNative.openUrl(url); else { VichiNative.openApp('com.android.chrome', 'Chrome'); window.open(url, '_blank'); }
       return say('[warm] کروم میں کھول رہا ہوں۔', 'warm');
     }
     if (pendingGamePick && pendingGamePick.length) {
