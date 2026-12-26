@@ -25,14 +25,7 @@ object CloudStreamAgent {
         }
     }
 
-    private fun waitUi(a11y: VichiAccessibilityService, maxMs: Long = 5500L) {
-        val end = System.currentTimeMillis() + maxMs
-        while (System.currentTimeMillis() < end) {
-            val d = a11y.dumpScreenTree()
-            if (d.contains("cloudstream", true) && d.length > 200) { Thread.sleep(500); return }
-            Thread.sleep(400)
-        }
-    }
+    private fun waitUi(a11y: VichiAccessibilityService, maxMs: Long = 5500L) { VichiAgentHelper.emitStep("CloudStream", "open", "Waiting for CloudStream..."); VichiAgentHelper.waitApp(a11y, "cloudstream", maxMs) }
 
     private fun tapPosterUnderProvider(a11y: VichiAccessibilityService, prov: String, title: String): Boolean {
         val nodes = try { JSONObject(a11y.dumpScreenTree()).optJSONArray("nodes") } catch (_: Exception) { null } ?: return false

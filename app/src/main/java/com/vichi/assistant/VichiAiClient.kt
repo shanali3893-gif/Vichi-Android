@@ -25,7 +25,7 @@ object VichiAiClient {
         jsonMode
     )
 
-    fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true): String? {
+    fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true, useSearch: Boolean = false): String? {
         val now = System.currentTimeMillis()
         if (gKey.isNotBlank()) {
             val all = (listOf(gModel) + GEMINI_POOL).filter { it.isNotBlank() }.distinct()
@@ -33,6 +33,7 @@ object VichiAiClient {
             for (model in ready) {
                 val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 if (jsonMode) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+                if (useSearch && !jsonMode) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                 val (http, res) = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
                 val jo = try { JSONObject(res) } catch (_: Exception) { null }
                 val apiErr = jo?.optJSONObject("error")?.optInt("code", 0) ?: 0
@@ -41,9 +42,14 @@ object VichiAiClient {
                     val t = jo?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
                     if (!t.isNullOrBlank()) return t
                 }
+                if (code == 400 && useSearch && !jsonMode) {
+                    body.remove("tools")
+                    val (h2, r2) = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body.toString())
+                    if (h2 in 200..299) { val t2 = try { JSONObject(r2).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text") } catch (_: Exception) { null }; if (!t2.isNullOrBlank()) return t2 }
+                }
                 when (code) {
                     429, 503 -> cooldown[model] = System.currentTimeMillis() + 60_000L
-                    400, 404 -> cooldown[model] = System.currentTimeMillis() + 3_600_000L
+                    404 -> cooldown[model] = System.currentTimeMillis() + 3_600_000L
                     401, 403 -> break
                 }
             }

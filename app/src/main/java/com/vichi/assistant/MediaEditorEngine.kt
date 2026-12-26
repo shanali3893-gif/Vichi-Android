@@ -67,8 +67,20 @@ class MediaEditorEngine(private val context: Context) {
                 }
 
                 val editedBuilder = EditedMediaItem.Builder(itemBuilder.build()).setRemoveAudio(mute)
-                if (compress) {
-                    editedBuilder.setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(720))))
+                val audioProcs = mutableListOf<androidx.media3.common.audio.AudioProcessor>()
+                val videoFx = mutableListOf<androidx.media3.common.Effect>()
+                val spd = speed.coerceIn(0.25f, 4.0f)
+                if (kotlin.math.abs(spd - 1.0f) > 0.05f) {
+                    val sp = object : androidx.media3.common.audio.SpeedProvider {
+                        override fun getSpeed(timeUs: Long): Float = spd
+                        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = androidx.media3.common.C.TIME_UNSET
+                    }
+                    if (!mute) audioProcs.add(androidx.media3.common.audio.SpeedChangingAudioProcessor(sp))
+                    videoFx.add(androidx.media3.effect.SpeedChangeEffect(sp))
+                }
+                if (compress) videoFx.add(Presentation.createForHeight(720))
+                if (audioProcs.isNotEmpty() || videoFx.isNotEmpty()) {
+                    editedBuilder.setEffects(Effects(audioProcs, videoFx))
                 }
 
                 val transformer = Transformer.Builder(context)

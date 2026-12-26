@@ -28,7 +28,7 @@ class GallerySearchEngine(private val ctx: Context) {
         }
         val cols = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.Video.VideoColumns.DURATION)
         val q = query.trim().lowercase()
-        val arr = JSONArray(); var totalMatched = 0; val maxItems = limit.coerceIn(1, 24)
+        val arr = JSONArray(); var totalMatched = 0; val maxItems = limit.coerceIn(1, 50)
         try {
             ctx.contentResolver.query(filesUri, cols, sel, null, "${MediaStore.Files.FileColumns.DATE_ADDED} DESC")?.use { c ->
                 val bIdx = c.getColumnIndex("bucket_display_name")
@@ -61,7 +61,7 @@ class GallerySearchEngine(private val ctx: Context) {
             } catch (_: Exception) {} finally { try { mmr.release() } catch (_: Exception) {} }
         }
         if (bmp == null && Build.VERSION.SDK_INT >= 29) {
-            bmp = ctx.contentResolver.loadThumbnail(uri, Size(240, 240), null)
+            bmp = ctx.contentResolver.loadThumbnail(uri, Size(192, 192), null)
         } else if (!isVid) {
             val opts = BitmapFactory.Options().apply { inSampleSize = 6 }
             ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
@@ -69,7 +69,7 @@ class GallerySearchEngine(private val ctx: Context) {
             @Suppress("DEPRECATION") MediaStore.Video.Thumbnails.getThumbnail(ctx.contentResolver, ContentUris.parseId(uri), MediaStore.Video.Thumbnails.MINI_KIND, null)
         }
         if (bmp == null) "" else {
-            val out = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 70, out); bmp.recycle()
+            val out = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 58, out); bmp.recycle()
             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         }
     } catch (_: Exception) { "" }

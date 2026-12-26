@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -90,7 +91,7 @@
         <receiver android:name=".VichiCallReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
         </receiver>
-        <activity android:name=".AppLockActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:screenOrientation="portrait" />
+        <activity android:name=".AppLockActivity" android:exported="false" android:launchMode="singleTop" android:taskAffinity="com.vichi.assistant.applock" android:excludeFromRecents="true" android:screenOrientation="portrait" />
         <service android:name=".VichiNotifBrainService" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

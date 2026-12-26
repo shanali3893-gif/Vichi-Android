@@ -6,6 +6,7 @@ import java.security.MessageDigest
 
 object AppLockStore {
     @Volatile var unlockedPkg: String? = null
+    @Volatile private var unlockGraceUntilMs = 0L
     @Volatile private var lastLaunchMs = 0L
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("vichi_applock", Context.MODE_PRIVATE)
@@ -37,20 +38,23 @@ object AppLockStore {
         if (!lock && unlockedPkg == pkg) unlockedPkg = null
     }
 
-    fun markUnlocked(pkg: String) { unlockedPkg = pkg }
+    fun markUnlocked(pkg: String) { unlockedPkg = pkg; unlockGraceUntilMs = System.currentTimeMillis() + 1800L }
     fun clearSession() { unlockedPkg = null }
 
     private fun ignored(pkg: String): Boolean {
         val p = pkg.lowercase()
         return p.contains("systemui") || p.contains("inputmethod") || p.contains("gboard") ||
-            p.contains("keyboard") || p.contains("permissioncontroller") || p.contains("packageinstaller")
+            p.contains("keyboard") || p == "android" || p.contains("biometric") || p.contains("fingerprint") || p.contains("autofill") || p.contains("securitycenter") || p.contains("permissioncontroller") || p.contains("packageinstaller")
     }
 
     fun onWindowChanged(ctx: Context, pkg: String) {
         if (pkg.isBlank() || pkg == ctx.packageName || ignored(pkg)) return
-        if (unlockedPkg != null && pkg != unlockedPkg) unlockedPkg = null
-        if (!hasPin(ctx) || !isLocked(ctx, pkg) || unlockedPkg == pkg) return
         val now = System.currentTimeMillis()
+        if (unlockedPkg != null && pkg != unlockedPkg) {
+            if (now < unlockGraceUntilMs) return
+            unlockedPkg = null
+        }
+        if (!hasPin(ctx) || !isLocked(ctx, pkg) || unlockedPkg == pkg) return
         if (now - lastLaunchMs < 550L) return
         lastLaunchMs = now
         val i = Intent(ctx, AppLockActivity::class.java)

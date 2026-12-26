@@ -191,8 +191,28 @@
     if (minM) return now + parseInt(minM[1], 10) * 60000;
     const hrM = txt.match(/(\d+)\s*(?:hr|hour|ghante|گھنٹے)/i);
     if (hrM) return now + parseInt(hrM[1], 10) * 3600000;
+    const clk = txt.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|bhaje)?/i);
+    if (clk && (clk[3] || /kal|tomorrow|subah|subha|sham|shaam|raat|aaj/i.test(txt))) {
+      let h = parseInt(clk[1], 10), m = parseInt(clk[2] || '0', 10);
+      if (/pm|sham|shaam|raat/i.test(txt) && h >= 1 && h <= 11) h += 12;
+      else if (/am|subah|subha/i.test(txt) && h === 12) h = 0;
+      const d = new Date(); d.setHours(h, m, 0, 0);
+      if (/kal|tomorrow|کل/i.test(txt) || d.getTime() <= now) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
     if (/kal|tomorrow|کل/i.test(txt)) return now + 24 * 3600000;
     return now + 60000;
+  }
+
+  function extractReminderTask(cmd) {
+    let s = String(cmd || '').trim();
+    const keM = s.match(/(?:reminder|remind|yaad\s*dila\w*|set\s*k\w*|lagao|krwao|karwao).*?\b(?:ke|ki|that)\s+(.+)$/i);
+    if (keM && keM[1].trim().length >= 4) s = keM[1].trim();
+    s = s.replace(/\b(\d+\s*(?:min|minute|hr|hour|ghante)\s*(?:baad|bad)?|\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|bhaje)?|kal|aaj|tomorrow|subah|subha|sham|shaam|raat|is\s*time\s*(?:pe|par)?)\b/gi, ' ');
+    s = s.replace(/\b(mujhe|muje|mujhko|ye|yeh|reminder|remind|yaad\s*dilao|yaad\s*dila\s*do|yaad\s*rakhna|set\s*karo|set\s*kro|lagao|krwao|karwao|kar\s*do|kardo|karo|kro|please|plz|bhai|ke|ki)\b/gi, ' ');
+    s = s.replace(/^(maine|main\s*ne|humne|apne)\s+/i, '').replace(/\s+(ka|ki|ke)$/i, '').replace(/\s+/g, ' ').trim();
+    if (!s || s.length < 3) return String(cmd || '').trim();
+    return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
   /* VICHI_SELF_CTRL_V1 */
@@ -310,18 +330,19 @@
     if (/(reminders dikhao|list reminders|all reminders)/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       const r = JSON.parse(VichiNative.listReminders());
-      log(`Saved Reminders (${r.reminders.length}): ` + r.reminders.map(x => `${x.title} (${new Date(x.triggerAtMs).toLocaleString()})`).join(', '), 'vichi');
+      log(`Saved Reminders (${r.reminders.length}): ` + r.reminders.map(x => `${x.title}${x.message ? ': ' + x.message : ''} (${new Date(x.triggerAtMs).toLocaleString()})`).join(', '), 'vichi');
       return say(`[calm] آپ کے ${r.reminders.length} ریمائنڈر محفوظ ہیں۔`, 'calm');
     }
 
     if (/(remind|yaad dila|birthday|game event|یاد دلا|سالگرہ)/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       const tMs = parseQuickReminderTime(cmd);
+      const cleanTask = extractReminderTask(cmd);
       const cat = /birthday|سالگرہ/i.test(lower) ? 'Birthday' : (/game|event/i.test(lower) ? 'Game Event' : 'Reminder');
-      VichiNative.scheduleReminder('', cat, cmd, tMs, cat);
+      VichiNative.scheduleReminder('', cat, cleanTask, tMs, cat);
       const when = new Date(tMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      log(`${cat} set for ${when}: "${cmd}"`, 'vichi');
-      return say(`[warm] ٹھیک ہے، ${when} کے لیے ریمائنڈر سیٹ کر دیا ہے۔`, 'warm');
+      log(`${cat} set for ${when}: "${cleanTask}"`, 'vichi');
+      return say(`[warm] ٹھیک ہے، ${when} کے لیے ریمائنڈر سیٹ کر دیا ہے: ${cleanTask}`, 'warm');
     }
 
     if (/(phone update|system update|software update|اپڈیٹ چیک)/i.test(lower)) {
@@ -332,7 +353,7 @@
       return say(`[calm] آپ کا فون اینڈرائیڈ ${u.androidVersion} پر ہے اور سیکیورٹی پیچ ${u.securityPatch} ہے۔`, 'calm');
     }
 
-    if (/(video trim|video cut|video mute|video compress|ویڈیو)/i.test(lower)) {
+    if (/(video trim|video cut|video mute|video compress|video.*speed|slow\s*motion|ویڈیو)/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       const v = JSON.parse(VichiNative.getLatestMedia('video'));
       if (!v.ok) { log(v.message, 'err'); return; }
@@ -341,8 +362,9 @@
       const endMs = m ? parseInt(m[2], 10) * 1000 : 0;
       const mute = /mute|awaz band/i.test(lower);
       const comp = /compress|chota|720/i.test(lower);
-      log(`Media3 Video Edit shuru: ${v.name}...`, 'warn');
-      VichiNative.editVideo(v.uri, startMs, endMs, mute, comp, 1.0);
+      const spM = lower.match(/(\d(?:\.\d+)?)\s*x/); const spd = spM ? parseFloat(spM[1]) : (/slow/i.test(lower) ? 0.5 : (/fast/i.test(lower) ? 1.5 : 1.0));
+      log(`Media3 Video Edit (${spd}x): ${v.name}...`, 'warn');
+      VichiNative.editVideo(v.uri, startMs, endMs, mute, comp, spd);
       return say('[calm] ویڈیو ایڈٹ شروع کر دیا ہے، مکمل ہونے پر بتا دوں گا۔', 'calm');
     }
 

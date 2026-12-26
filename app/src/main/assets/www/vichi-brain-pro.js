@@ -34,6 +34,22 @@
       m.history.push({ role: 'user', text: cleanU }, { role: 'model', text: disp });
       m.history = m.history.slice(-14);
       localStorage.setItem('vichi_memory_v1', JSON.stringify(m));
+      const cnt = (parseInt(localStorage.getItem('vichi_turn_cnt') || '0', 10) || 0) + 1;
+      localStorage.setItem('vichi_turn_cnt', String(cnt));
+      if (cnt % 10 === 0 && navigator.onLine && window.VichiAI && m.history.length >= 6) {
+        const snippet = m.history.slice(-10).map(x => `${x.role}: ${x.text}`).join('\n');
+        VichiAI.askText(`Extract 1-3 permanent user preferences, goals, or personal facts from this chat. Return ONLY JSON array of short strings (e.g. ["User likes anime in Hindi"]). If none, return [].\n${snippet}`, { jsonMode: true }).then(raw => {
+          try {
+            const arr = JSON.parse(String(raw || '').replace(/```json|```/g, '').trim());
+            if (Array.isArray(arr) && arr.length) {
+              const m2 = loadMem2();
+              arr.forEach(f => { const s = String(f || '').trim(); if (s.length > 4 && !m2.facts.includes(s)) m2.facts.push(s); });
+              m2.facts = m2.facts.slice(-40); localStorage.setItem(MEM2_KEY, JSON.stringify(m2));
+              log('[Memory Consolidated] ' + arr.join(' | '), 'vichi');
+            }
+          } catch {}
+        });
+      }
     } catch {}
     const vn = document.getElementById('valNet'); if (vn) vn.textContent = tag;
     const bb = document.getElementById('brainBadge'); if (bb) { bb.textContent = 'BRAIN: ' + tag; bb.style.color = col; }
@@ -66,7 +82,7 @@
             lastErr = `HTTP ${r.status}`;
             if (r.status === 400 && bodyObj.tools && pass === 0) { bodyObj = Object.assign({}, bodyObj); delete bodyObj.tools; continue; }
             if (r.status === 429 || r.status === 503) aiCooldown.set(gm, Date.now() + 60000);
-            else if (r.status === 400 || r.status === 404) aiCooldown.set(gm, Date.now() + 3600000);
+            else if (r.status === 404) aiCooldown.set(gm, Date.now() + 3600000);
             else if (r.status === 401 || r.status === 403) return { ok: false, status: r.status, error: 'Invalid Gemini Key' };
             break;
           } catch (e) { clearTimeout(tid); lastErr = e.message; break; }
@@ -123,7 +139,7 @@
     const cleanU = cleanUserPrompt(userText);
     observeTask(cleanU);
     const cfg = getCfg(), pro = getPro(), mem2 = loadMem2(), obs = loadObs();
-    const sys = `You are V.I.C.H.I (Skill v${obs.ver}), a peaceful, empathetic Pakistani Urdu AI running NATIVELY on the user's Android phone with FULL user-granted Android permissions (Gallery/Media, All Files, Camera, Accessibility, Apps, Calls, Reminders). NEVER say you cannot access gallery/files/phone for privacy.
+    const sys = `You are V.I.C.H.I (Skill v${obs.ver}), a peaceful, empathetic Pakistani Urdu AI running NATIVELY on the user's Android phone with FULL user-granted Android permissions (Gallery/Media, All Files, Camera, Accessibility, Apps, Calls, Reminders). NEVER say you cannot access gallery/files/phone for privacy. STRICT HONESTY: You are chat brain only; NEVER falsely claim you set a reminder, sent a message, opened an app, or executed a phone action when you didn't.
 User: ${cfg.userName || 'Dost'}. ${pro.aboutMe ? 'About: ' + pro.aboutMe : ''}
 Remembered Facts: ${mem2.facts.slice(-8).join(' | ') || 'None'}
 Return ONLY valid JSON: {"display":"Roman Urdu reply","speech_ur":"Pure Urdu script with [warm|calm|empathetic|curious|cheerful|soft] tags","emotion":"calm","suggested_protocol":"standby|stealth|overdrive"}`;

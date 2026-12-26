@@ -11,8 +11,8 @@ android {
         applicationId = "com.vichi.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "6.0"
+        versionCode = 7
+        versionName = "6.2"
     }
 
     buildTypes {

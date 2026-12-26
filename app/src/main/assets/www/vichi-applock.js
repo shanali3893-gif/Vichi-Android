@@ -6,7 +6,7 @@
 
   const css = `
     #valOv{position:fixed;inset:0;z-index:9999;background:rgba(2,8,15,.92);display:none;align-items:center;justify-content:center;padding:12px}
-    #valOv.on{display:flex}.val-box{width:95%;max-width:440px;max-height:86vh;overflow:auto;background:#031321;border:1px solid #00e5ff;padding:14px;box-shadow:0 0 22px rgba(0,229,255,.35);color:#d8f6ff;font-family:monospace}
+    #valOv.on{display:flex}.val-box{width:95%;max-width:440px;max-height:86vh;overflow:auto;background:#031321;border:1px solid #00e5ff;padding:14px;box-shadow:0 0 22px rgba(0,229,255,.35);color:#d8f6ff;font-family:monospace;direction:ltr;text-align:left}
     .val-h{display:flex;justify-content:space-between;align-items:center;color:#00e5ff;font-family:Orbitron,sans-serif;font-size:12px;margin-bottom:10px}
     .val-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(0,229,255,.15);gap:8px;font-size:12px}
     .val-in{width:100%;background:#020b14;border:1px solid rgba(0,229,255,.35);color:#fff;padding:7px;font-size:12px;margin-bottom:8px}
@@ -53,7 +53,7 @@
         <button type="button" class="hud-btn ${stData.bio ? 'active' : ''}" id="valBio" style="flex:1">FINGERPRINT: ${stData.bio ? 'ON' : 'OFF'}</button>
         <button type="button" class="hud-btn" id="valChPin">CHANGE PIN</button>
       </div>
-      <input id="valSrch" class="val-in" value="${searchQ.replace(/"/g, '&quot;')}" placeholder="App search karein (WhatsApp, Gallery...)">
+      <input id="valSrch" class="val-in" dir="ltr" style="direction:ltr;text-align:left" value="${searchQ.replace(/"/g, '&quot;')}" placeholder="App search karein (WhatsApp, Gallery...)">
       <div id="valList">${apps.map(a => `<div class="val-row"><span>${a.label}</span><button type="button" class="hud-btn ${a.locked ? 'active' : ''}" data-lk="${a.pkg}" data-st="${a.locked ? 1 : 0}">${a.locked ? 'LOCKED' : 'OPEN'}</button></div>`).join('')}</div>`;
 
     document.getElementById('valBio').onclick = () => { N.appLockSetBio(!stData.bio); render(); };
@@ -62,7 +62,7 @@
       if (np && N.appLockSetPin(np)) log('PIN update ho gaya!', 'vichi');
     };
     const srch = document.getElementById('valSrch');
-    srch.oninput = () => { searchQ = srch.value.trim().toLowerCase(); const fl = (stData.apps || []).filter(a => !searchQ || a.label.toLowerCase().includes(searchQ)); const listEl = document.getElementById('valList'); if (listEl) { listEl.innerHTML = fl.map(a => `<div class="val-row"><span>${a.label}</span><button type="button" class="hud-btn ${a.locked ? 'active' : ''}" data-lk="${a.pkg}" data-st="${a.locked ? 1 : 0}">${a.locked ? 'LOCKED' : 'OPEN'}</button></div>`).join(''); listEl.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { N.appLockToggle(b.getAttribute('data-lk'), b.getAttribute('data-st') !== '1'); render(); }; }); } };
+    srch.oninput = () => { const isRtl = /[\u0600-\u06FF]/.test(srch.value); srch.dir = isRtl ? 'rtl' : 'ltr'; srch.style.textAlign = isRtl ? 'right' : 'left'; searchQ = srch.value.trim().toLowerCase(); const fl = (stData.apps || []).filter(a => !searchQ || a.label.toLowerCase().includes(searchQ)); const listEl = document.getElementById('valList'); if (listEl) { listEl.innerHTML = fl.map(a => `<div class="val-row"><span>${a.label}</span><button type="button" class="hud-btn ${a.locked ? 'active' : ''}" data-lk="${a.pkg}" data-st="${a.locked ? 1 : 0}">${a.locked ? 'LOCKED' : 'OPEN'}</button></div>`).join(''); listEl.querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => { N.appLockToggle(b.getAttribute('data-lk'), b.getAttribute('data-st') !== '1'); render(); }; }); } };
     body.querySelectorAll('[data-lk]').forEach(b => {
       b.onclick = () => {
         const pkg = b.getAttribute('data-lk'), next = b.getAttribute('data-st') !== '1';

@@ -14,6 +14,43 @@ object SelfResearchEngine {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("vichi_learned_kb", Context.MODE_PRIVATE)
 
+    private fun mistakePrefs(ctx: Context) = ctx.getSharedPreferences("vichi_mistakes_kb", Context.MODE_PRIVATE)
+
+    fun recordMistake(ctx: Context, goal: String, reason: String, lesson: String = "") {
+        if (goal.isBlank()) return
+        val key = goal.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(50)
+        val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+        val entry = "[$ts] Goal: ${goal.take(90)} | Issue: ${reason.take(140)}${if (lesson.isNotBlank()) " | Fix: $lesson" else ""}"
+        mistakePrefs(ctx).edit().putString(key, entry).apply()
+        try {
+            val f = java.io.File(ctx.filesDir, "vichi_evolution_log.md")
+            f.appendText("- $entry\n")
+            val dl = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "VICHI")
+            if (dl.exists() || dl.mkdirs()) {
+                java.io.File(dl, "vichi_evolution_log.md").writeText("# V.I.C.H.I Evolution & Mistakes Log\n" + f.readText())
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun findMistakes(ctx: Context, goal: String): String {
+        val toks = goal.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+        val hits = mutableListOf<String>()
+        for ((_, v) in mistakePrefs(ctx).all) {
+            val s = (v as? String) ?: continue
+            if (toks.any { s.lowercase().contains(it) }) hits.add(s)
+            if (hits.size >= 3) break
+        }
+        return hits.joinToString("\n")
+    }
+
+    fun getEvolutionLog(ctx: Context): String = try {
+        val f = java.io.File(ctx.filesDir, "vichi_evolution_log.md")
+        if (!f.exists()) "Abhi tak koi galti/evolution log record nahi hua."
+        else f.readLines().takeLast(15).joinToString("\n")
+    } catch (_: Exception) { "Log read error." }
+
+    fun recordMissingFeature(ctx: Context, cmd: String, note: String = "Missing native capability") = recordMistake(ctx, "[MISSING FEATURE] $cmd", note, "Generate Termux patch")
+
     fun getSummary(ctx: Context): String {
         val keys = prefs(ctx).all.keys.take(10)
         return if (keys.isEmpty()) "Abhi koi extra topic save nahi hai." else keys.joinToString(", ")
@@ -57,7 +94,7 @@ object SelfResearchEngine {
 
             val rawInfo = "Wiki: ${wiki.take(1200)}\nReddit: ${reddit.take(1200)}\nWeb: $ddg"
             val prompt = "Extract practical steps/facts in crisp Roman Urdu + 1 short Urdu summary for: '$topic'\n$rawInfo"
-            val ans = YouTubeAgent.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+            val ans = VichiAiClient.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, true)
                 ?: ddg.take(400).ifBlank { "Online research result nahi mila." }
 
             saveKnowledge(ctx, topic, ans)
@@ -72,6 +109,7 @@ object SelfResearchEngine {
         try {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("VICHI Patch", code))
+            try { val dl = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "VICHI"); if (dl.exists() || dl.mkdirs()) java.io.File(dl, "vichi_auto_patch.sh").writeText(code) } catch (_: Exception) {}
             val runIntent = Intent("com.termux.RUN_COMMAND").apply {
                 setClassName("com.termux", "com.termux.app.RunCommandService")
                 putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")

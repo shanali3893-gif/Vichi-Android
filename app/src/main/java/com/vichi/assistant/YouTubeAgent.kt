@@ -17,14 +17,7 @@ object YouTubeAgent {
         return (nc?.linkDownstreamBandwidthKbps ?: 3500) < 4500
     }
 
-    private fun waitYt(a11y: VichiAccessibilityService, maxMs: Long = 5000L) {
-        val end = System.currentTimeMillis() + maxMs
-        while (System.currentTimeMillis() < end) {
-            val d = a11y.dumpScreenTree()
-            if (d.contains("youtube", true) && d.length > 220) { Thread.sleep(500); return }
-            Thread.sleep(400)
-        }
-    }
+    private fun waitYt(a11y: VichiAccessibilityService, maxMs: Long = 5000L) { VichiAgentHelper.emitStep("YouTube", "open", "Waiting for YouTube..."); VichiAgentHelper.waitApp(a11y, "youtube", maxMs) }
 
     private fun tapFirstNonAdResult(a11y: VichiAccessibilityService, w: Float, h: Float): Boolean {
         val nodes = try { JSONObject(a11y.dumpScreenTree()).optJSONArray("nodes") } catch (_: Exception) { null }
@@ -114,7 +107,8 @@ Return ONLY JSON: {"query":"search query","action":"play|search|shorts|download"
             YouTubeScanner.showSearchList(query, sortM, a11y, bridge, cfg); return
         }
         if (!a11y.clickByText("Search")) a11y.clickAt(w * 0.94f, h * 0.07f)
-        Thread.sleep(700); a11y.typeText(query, "Search YouTube", true)
+        Thread.sleep(700)
+        if (!a11y.typeText(query, "Search YouTube", true)) { a11y.runGlobal("back"); Thread.sleep(700); if (!a11y.clickByText("Search")) a11y.clickAt(w * 0.94f, h * 0.07f); Thread.sleep(700); a11y.typeText(query, "Search YouTube", true) }
         bridge.logFromBg("YouTube Searching: '$query'...")
         Thread.sleep(2600); if (!runner.active()) return
 

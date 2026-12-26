@@ -121,52 +121,76 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 bridge.speakFromBg("اس کام کے لیے سیٹنگز میں اے آئی کی ڈالیں۔")
                 return
             }
-            for (step in 1..8) {
+            var completedCleanly = false
+            val pastMistakes = SelfResearchEngine.findMistakes(ctx, goal)
+            for (step in 1..14) {
                 if (!isRunning) break
                 val a11y = VichiAccessibilityService.instance ?: break
-                val screen = a11y.dumpScreenTree()
+                var screen = a11y.dumpScreenTree()
+                val scrObj = try { JSONObject(screen) } catch (_: Exception) { JSONObject() }
+                val curPkg = scrObj.optString("package", "")
+                if (curPkg == "com.android.systemui" || curPkg == "com.google.android.permissioncontroller") {
+                    MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, 'systemui', 'wait', 'Popup/Notification detected, waiting...');")
+                    Thread.sleep(1000)
+                    screen = a11y.dumpScreenTree()
+                    if (screen.contains("com.android.systemui")) a11y.runGlobal("back")
+                    continue
+                }
                 if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
                     MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
                 }
                 val hCode = screen.hashCode()
-                if (hCode == lastScreenHash) { if (++sameScreenCnt >= 2) { bridge.logFromBg("Screen same hai — API tokens bachane ke liye rok diya.", "warn"); break } }
-                else { lastScreenHash = hCode; sameScreenCnt = 0 }
+                if (hCode == lastScreenHash) {
+                    sameScreenCnt++
+                    if (sameScreenCnt == 2) hist.add("RECOVERY: Screen unchanged! Scroll, press back if wrong tab/chat, or tap exact cx/cy.")
+                    if (sameScreenCnt >= 4) {
+                        bridge.logFromBg("Screen atak gayi thi — galti note kar ke rok diya.", "warn")
+                        SelfResearchEngine.recordMistake(ctx, goal, "Stuck on $curPkg after ${hist.takeLast(2)}")
+                        bridge.speakFromBg("اسکرین آگے نہیں بڑھی، میں نے یہ مسئلہ نوٹ کر لیا ہے تاکہ اگلی بار بہتر کروں۔")
+                        break
+                    }
+                } else { lastScreenHash = hCode; sameScreenCnt = 0 }
+
                 if (step == 1 && SelfResearchEngine.findRelevant(ctx, goal).isBlank() && cfg.optString("geminiKey").isNotBlank()) {
                     SelfResearchEngine.researchBackground(goal.take(50), cfg, ctx, bridge, false)
                 }
-                val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/8.
-Previous actions: ${hist.takeLast(4).joinToString(" -> ")}
+                val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/14.
+Previous actions: ${hist.takeLast(5).joinToString(" -> ")}
 Screen JSON: $screen
 Learned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
+${if (pastMistakes.isNotBlank()) "PAST MISTAKES TO AVOID:\n$pastMistakes" else ""}
 ${AppPlaybooks.guideFor(screen)}
 Rules:
 1) If goal needs opening an app and current package is NOT that app, return action="open_app" with target="app name".
-2) On WhatsApp: tap contact name text (not avatar), type message into message box, then ALWAYS return action="confirm_send" before clicking Send!
-3) On Instagram/Reels/Shorts: open app -> tap Reels tab if not on reels -> scroll "down" (swipes to next reel). After 2-3 scrolls return "done".
+2) On WhatsApp: if inside another chat/tab, go back or tap Chats, then tap Search -> type contact -> tap contact row -> type message -> ALWAYS return action="confirm_send" targeting "Send".
+3) HONESTY: ONLY return action="done" when the goal is VISIBLY completed on current Screen JSON. If stuck or impossible, return action="fail" with honest reason in reply_ur.
 4) NEVER tap Send/Pay/Delete/Confirm Order directly; use action="confirm_send".
-Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
+Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
 
                 val raw = callAiRaw(prompt, cfg, true) ?: break
                 val clean = raw.replace(Regex("```json|```"), "").trim()
-                val plan = JSONObject(clean)
-                val act = plan.optString("action", "done")
+                val js = clean.indexOf('{'); val je = clean.lastIndexOf('}')
+                val plan = try { JSONObject(if (js >= 0 && je > js) clean.substring(js, je + 1) else clean) } catch (_: Exception) { hist.add("BAD_JSON"); continue }
+                val act = plan.optString("action", "fail")
                 val target = plan.optString("target", "")
                 val txt = plan.optString("text", "")
                 val x = plan.optDouble("x", 0.0).toFloat()
                 val y = plan.optDouble("y", 0.0).toFloat()
                 val reply = plan.optString("reply_ur", "")
-                hist.add("$act($target)")
-                if (reply.isNotBlank()) bridge.logFromBg("[Step $step] $reply")
+                VichiBubbleService.activeBubble?.setBubbleState("S$step", true)
+                MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, ${JSONObject.quote(curPkg)}, ${JSONObject.quote(act)}, ${JSONObject.quote(reply)});")
+                if (reply.isNotBlank()) bridge.logFromBg("[Step $step/14] $reply")
 
                 when (act) {
-                    "open_app" -> { bridge.openApp(target, target); Thread.sleep(2200) }
-                    "click_text" -> { a11y.clickByText(target); Thread.sleep(1500) }
-                    "click_xy" -> { a11y.clickAt(x, y); Thread.sleep(1500) }
-                    "type_text" -> { a11y.typeText(txt, target); Thread.sleep(1100) }
-                    "scroll" -> { a11y.scroll(target.ifBlank { "down" }); Thread.sleep(1400) }
-                    "back", "home" -> { a11y.runGlobal(act); Thread.sleep(1200) }
-                    "wait" -> Thread.sleep(1600)
+                    "open_app" -> { hist.add("open($target)"); bridge.openApp(target, target); Thread.sleep(2200) }
+                    "click_text" -> { val ok = a11y.clickByText(target); hist.add(if (ok) "click($target)" else "FAILED_CLICK($target)"); Thread.sleep(1500) }
+                    "click_xy" -> { a11y.clickAt(x, y); hist.add("xy($x,$y)"); Thread.sleep(1500) }
+                    "type_text" -> { val ok = a11y.typeText(txt, target); hist.add(if (ok) "type($target)" else "FAILED_TYPE($target)"); Thread.sleep(1100) }
+                    "scroll" -> { hist.add("scroll($target)"); a11y.scroll(target.ifBlank { "down" }); Thread.sleep(1300) }
+                    "back", "home" -> { hist.add(act); a11y.runGlobal(act); Thread.sleep(1200) }
+                    "wait" -> { hist.add("wait"); Thread.sleep(1500) }
                     "confirm_send" -> {
+                        completedCleanly = true
                         val q = reply.ifBlank { "میسج لکھ دیا ہے۔ کیا میں سینڈ کر دوں؟ ببل پر ہاں یا نا دبائیں۔" }
                         bridge.speakFromBg(q)
                         confirmLatch = CountDownLatch(1); confirmAnswer = false
@@ -183,11 +207,20 @@ Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll
                         }
                         break
                     }
+                    "done" -> {
+                        completedCleanly = true
+                        bridge.speakFromBg(reply.ifBlank { "کام مکمل ہو گیا۔" })
+                        break
+                    }
                     else -> {
-                        if (reply.isNotBlank()) bridge.speakFromBg(reply) else bridge.speakFromBg("کام مکمل ہو گیا۔")
+                        SelfResearchEngine.recordMistake(ctx, goal, "Failed on $curPkg: $reply | ${hist.takeLast(3)}")
+                        bridge.speakFromBg(reply.ifBlank { "یہ کام مکمل نہیں ہو سکا، میں نے وجہ نوٹ کر لی ہے۔" })
                         break
                     }
                 }
+            }
+            if (!completedCleanly && isRunning && sameScreenCnt < 4) {
+                SelfResearchEngine.recordMistake(ctx, goal, "Did not finish within 14 steps on ${hist.takeLast(3)}")
             }
         } catch (e: Exception) {
             bridge.logFromBg("Agent error: ${e.message}", "err")

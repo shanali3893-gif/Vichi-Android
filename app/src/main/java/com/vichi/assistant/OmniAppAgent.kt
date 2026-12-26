@@ -7,14 +7,7 @@ import org.json.JSONObject
 
 object OmniAppAgent {
 
-    private fun waitPkg(part: String, a11y: VichiAccessibilityService, maxMs: Long = 4500L) {
-        val end = System.currentTimeMillis() + maxMs
-        while (System.currentTimeMillis() < end) {
-            val d = a11y.dumpScreenTree()
-            if (d.contains(part, true) && d.length > 160) { Thread.sleep(450); return }
-            Thread.sleep(350)
-        }
-    }
+    private fun waitPkg(part: String, a11y: VichiAccessibilityService, maxMs: Long = 4500L) { VichiAgentHelper.emitStep(part, "open", "Opening $part..."); VichiAgentHelper.waitApp(a11y, part, maxMs) }
 
     fun tryRun(goal: String, cfg: JSONObject, runner: AccessibilityAgentRunner, a11y: VichiAccessibilityService, bridge: VichiBridge, ctx: Context): Boolean {
         val l = goal.lowercase().trim()
@@ -51,13 +44,14 @@ object OmniAppAgent {
             waitPkg(appName.replace(" ", ""), a11y, 5000L); if (!runner.active()) return true
             if (l.contains("step")) { a11y.clickByText("Step Counter"); return true }
             if (l.contains("streak") || l.contains("claim") || l.contains("mb")) {
-                a11y.clickByText("Free MBs") || a11y.clickByText("Streak") || a11y.clickByText("Claim") || a11y.clickByText("Get Rs")
+                val hit = a11y.clickByText("Free MBs") || a11y.clickByText("Streak") || a11y.clickByText("Claim") || a11y.clickByText("Get Rs")
                 Thread.sleep(1500)
-                a11y.clickByText("Claim") || a11y.clickByText("Collect")
+                val claimed = a11y.clickByText("Claim") || a11y.clickByText("Collect")
                 if (VichiNotifBrainService.lastOtp.isNotBlank() && VichiNotifBrainService.lastOtpSource.contains("simosa", true)) {
                     a11y.typeText(VichiNotifBrainService.lastOtp, "", false)
                 }
-                bridge.speakFromBg("$appName کھولا ہے، ایم بی اور اسٹرک چیک کر رہا ہوں۔")
+                if (!hit && !claimed) return false
+                bridge.speakFromBg("$appName میں کلیم اسکرین کھول دی ہے۔")
             }
             return true
         }
@@ -122,7 +116,7 @@ object OmniAppAgent {
         if (l.contains("play store") || l.contains("playstore")) {
             bridge.openApp("com.android.vending", "Play Store"); waitPkg("vending", a11y, 4500L)
             val q = goal.replace(Regex("(?i)\\b(play\\s*store|playstore|par|pe|search|install|update|karo|kro|app)\\b"), " ").trim()
-            if (q.isNotBlank()) { a11y.clickByText("Search apps"); Thread.sleep(600); a11y.typeText(q, "Search", true); Thread.sleep(1600) }
+            if (q.isNotBlank()) { a11y.clickByText("Search apps"); Thread.sleep(600); if (!a11y.typeText(q, "Search", true)) return false; Thread.sleep(1600) }
             if (l.contains("install")) runner.awaitConfirmAndClick("کیا میں '$q' انسٹال کر دوں؟ ببل پر ہاں یا نا دبائیں۔", "Install")
             else bridge.speakFromBg("پلے سٹور پر سرچ کر دیا ہے۔")
             return true

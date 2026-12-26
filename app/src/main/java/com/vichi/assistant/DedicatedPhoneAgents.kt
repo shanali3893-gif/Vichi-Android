@@ -84,13 +84,18 @@ object DedicatedPhoneAgents {
         if (!opened) {
             var srch = a11y.clickByText("Ask Meta AI or Search") || a11y.clickByText("Search")
             if (!srch) {
+                a11y.runGlobal("back"); Thread.sleep(700); a11y.clickByText("Chats"); Thread.sleep(600)
+                opened = a11y.clickByText(contact)
+                if (!opened) srch = a11y.clickByText("Ask Meta AI or Search") || a11y.clickByText("Search")
+            }
+            if (!srch) {
                 val dm = a11y.resources.displayMetrics
                 srch = a11y.clickAt(dm.widthPixels * 0.82f, dm.heightPixels * 0.08f)
             }
             Thread.sleep(900)
             a11y.typeText(contact, "")
             Thread.sleep(1500)
-            opened = a11y.clickByText(contact)
+            if (!opened) opened = a11y.clickByText(contact)
         }
         Thread.sleep(1400)
         if (!runner.active()) return true

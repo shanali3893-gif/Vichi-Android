@@ -108,7 +108,7 @@ class AppLockActivity : AppCompatActivity() {
 
     private fun unlockAndClose() {
         AppLockStore.markUnlocked(targetPkg)
-        finish()
+        if (android.os.Build.VERSION.SDK_INT >= 21) finishAndRemoveTask() else finish()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 

@@ -12,6 +12,11 @@
   }
 
   let pendingAlarm = null, pendingBday = null;
+  window.__onAgentTelemetry = (step, max, pkg, act, st) => {
+    const shortPkg = String(pkg || '').split('.').pop() || 'screen';
+    const txt = `AGENT [${step}/${max}] ${shortPkg} -> ${act}${st ? ': ' + st : ''}`;
+    if (window.__onLiveProgress) window.__onLiveProgress('AGENT', Math.round((step / max) * 100), txt);
+  };
   window.__onVichiOtp = (code, src) => {
     log(`OTP Detected (${src}): ${code} — "OTP daal do" bolein.`, 'warn');
   };
@@ -36,7 +41,7 @@
     if (!c.geminiKey) return log('Self-coding ke liye Gemini key daalein.', 'warn');
     log('Termux ke liye khud feature code likh raha hoon...', 'warn');
     try {
-      const pr = `Generate a compact safe bash/python Termux command to add this feature to ~/VichiAndroid: "${req}". Return ONLY raw bash script.`;
+      const pr = `Generate a safe Termux python/bash patch script for ~/VichiAndroid to add: "${req}". Include python3 ~/test_v6_integrity.py verification at the end, and NEVER run git push automatically. Return ONLY raw script.`;
       const txt = window.VichiAI ? await VichiAI.askText(pr) : await (await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.geminiModel || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(c.geminiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: pr }] }] }) })).json().then(d => d?.candidates?.[0]?.content?.parts?.[0]?.text || '');
       const code = txt.replace(/```[a-z]*|```/gi, '').trim();
       if (code) N.sendPatchToTermux(code);
@@ -96,10 +101,18 @@
       pendingBday = null; N.addCalendarEvent(title, cmd, Date.now() + 86400000); return;
     }
 
-    if (/(background.*research|seekho|learn.*about|collect\s*info)/i.test(l)) {
+    if (/(galtiyan|mistakes?|evolution\s*log|error\s*log)\s*(dikhao|batao|show|padho|parho)?/i.test(l)) {
       log('> ' + cmd, 'user');
-      const q = cmd.replace(/background|research|seekho|learn|about|collect|info|karo|kro/gi, ' ').trim();
-      N.researchBackground(q || cmd, cfgJson()); return;
+      const ev = N.getEvolutionLog ? N.getEvolutionLog() : 'Log available nahi.';
+      log('Evolution & Mistakes Log:\n' + ev, 'vichi');
+      return say('[warm] میں نے اپنی غلطیوں اور سیکھنے کا لاگ اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
+    if (/(background.*research|browser.*research|chrome.*research|seekho|learn.*about|collect\s*info)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const q = cmd.replace(/background|browser|chrome|mein|me|research|seekho|learn|about|collect|info|karo|kro/gi, ' ').trim();
+      N.researchBackground(q || cmd, cfgJson());
+      if (/(browser|chrome)/i.test(l) && N.openUrl) N.openUrl('https://www.google.com/search?q=' + encodeURIComponent(q || cmd));
+      return;
     }
 
     if (/(termux.*code|khud\s*code|self\s*code|feature\s*code)/i.test(l)) {

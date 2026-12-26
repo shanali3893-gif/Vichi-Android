@@ -49,7 +49,7 @@ class VichiBridge(private val activity: MainActivity) {
         })
     }
 
-    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "6.0").toString()
+    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "6.2").toString()
 
     @JavascriptInterface fun torch(state: String): String {
         return try {
@@ -408,6 +408,8 @@ class VichiBridge(private val activity: MainActivity) {
 
     @JavascriptInterface fun addCalendarEvent(t: String, d: String, ms: Long) = DeviceQuickController.addCalendarEvent(activity, t, d, ms, this)
     @JavascriptInterface fun getLearnedSummary(): String = SelfResearchEngine.getSummary(activity)
+    @JavascriptInterface fun getEvolutionLog(): String = SelfResearchEngine.getEvolutionLog(activity)
+    @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }
     @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)
     @JavascriptInterface fun sendPatchToTermux(code: String) = SelfResearchEngine.sendPatchToTermux(code, activity, this)
 

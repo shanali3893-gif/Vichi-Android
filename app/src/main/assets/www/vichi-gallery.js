@@ -29,11 +29,12 @@
       document.getElementById('vgBody').innerHTML = `
         ${item.b64 ? `<img class="vg-big" src="data:image/jpeg;base64,${item.b64}">` : ''}
         <div style="font-size:11px;margin-bottom:8px;color:#9ed8ea">VIDEO | ${item.durSec || 0}s | ${item.sizeKB || 0}KB</div>
-        <div class="vg-acts"><button type="button" class="hud-btn active" id="vgPlay">PLAY</button><button type="button" class="hud-btn" id="vgTrim">TRIM 0-10s</button><button type="button" class="hud-btn" id="vgMute">MUTE</button><button type="button" class="hud-btn" id="vgComp">720P</button></div>`;
+        <div class="vg-acts"><button type="button" class="hud-btn active" id="vgPlay">PLAY</button><button type="button" class="hud-btn" id="vgTrim">TRIM 0-10s</button><button type="button" class="hud-btn" id="vgMute">MUTE</button><button type="button" class="hud-btn" id="vgComp">720P</button><button type="button" class="hud-btn" id="vgSpd05">0.5X</button><button type="button" class="hud-btn" id="vgSpd15">1.5X</button><button type="button" class="hud-btn" id="vgSpd20">2X</button></div>`;
       document.getElementById('vgPlay').onclick = () => N.openMediaUri(item.uri);
       document.getElementById('vgTrim').onclick = () => { log('Trim 0-10s shuru...', 'warn'); N.editVideo(item.uri, 0, 10000, false, false, 1.0); };
       document.getElementById('vgMute').onclick = () => { log('Mute shuru...', 'warn'); N.editVideo(item.uri, 0, 0, true, false, 1.0); };
       document.getElementById('vgComp').onclick = () => { log('720p compress shuru...', 'warn'); N.editVideo(item.uri, 0, 0, false, true, 1.0); };
+      [['vgSpd05',0.5],['vgSpd15',1.5],['vgSpd20',2.0]].forEach(([id,s])=>{ document.getElementById(id).onclick=()=>{ log(`Video speed ${s}x shuru...`,'warn'); N.editVideo(item.uri,0,0,false,false,s); }; });
     } else {
       const full = JSON.parse(N.readPhotoBase64(item.uri));
       const src = 'data:image/jpeg;base64,' + (full.ok && full.base64 ? full.base64 : item.b64);
@@ -93,10 +94,15 @@
   }
 
   async function askVisionBatch(items, goal) {
-    const key = cfg().geminiKey; if (!key || !navigator.onLine) return null;
-    const parts = [{ text: `Deeply analyze person, gender, hand/bodyparts, clothing, background, place, friends, objects or video moment matching: "${goal}". Inspect ${items.length} thumbnails (0..${items.length - 1}). Return ONLY JSON {"index": number (-1 if none), "reason_ur": "short Urdu reason"}.` }];
+    const key = cfg().geminiKey; if (!key || !navigator.onLine) return [];
+    const parts = [{ text: `Inspect ALL ${items.length} thumbnails (0..${items.length - 1}) for: "${goal}". Match person, pose, frames/collage, clothes, objects, background, or video moment. Return ALL matching items in ONLY JSON: {"matches":[{"index":0,"reason_ur":"short Urdu reason"}]}. If none match return {"matches":[]}.` }];
     items.forEach((it, idx) => { if (it.b64) { parts.push({ text: `Item ${idx} (${it.isVideo ? 'VIDEO' : 'PHOTO'} ${it.name}):` }); parts.push({ inlineData: { mimeType: 'image/jpeg', data: it.b64 } }); } });
-    if (window.VichiAI) { try { const vt = await VichiAI.vision(parts, { jsonMode: true }); if (vt) return JSON.parse(vt.replace(/```json|```/g, '').trim()); } catch {} }
+    const parseRes = (txt) => {
+      const j = JSON.parse(String(txt || '').replace(/```json|```/g, '').trim());
+      if (Array.isArray(j.matches)) return j.matches.filter(m => m && m.index >= 0 && items[m.index]);
+      return (typeof j.index === 'number' && j.index >= 0 && items[j.index]) ? [{ index: j.index, reason_ur: j.reason_ur || '' }] : [];
+    };
+    if (window.VichiAI) { try { const vt = await VichiAI.vision(parts, { jsonMode: true, timeoutMs: 22000 }); if (vt) return parseRes(vt); } catch {} }
     for (const m of [...new Set([cfg().geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])]) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -105,10 +111,10 @@
         });
         if (!r.ok) continue;
         const d = await r.json();
-        return JSON.parse((d?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim());
+        return parseRes(d?.candidates?.[0]?.content?.parts?.[0]?.text || '');
       } catch {}
     }
-    return null;
+    return [];
   }
 
   async function findInGallery(goal) {
@@ -132,28 +138,68 @@
       return say('[calm] اے آئی سرچ کے لیے انٹرنیٹ اور جیمنی کی ضروری ہے، فی الحال پوری گیلری کھول دی ہے۔', 'calm');
     }
     scanStop = false;
-    document.getElementById('vgTitle').textContent = 'AI GALLERY SCAN...';
-    document.getElementById('vgBody').innerHTML = '<div id="vgProg" style="margin-bottom:10px">Scanning all media...</div><button type="button" class="hud-btn danger" id="vgStopScan">STOP SCAN</button>';
-    document.getElementById('vgStopScan').onclick = () => { scanStop = true; openGrid(type, 0, []); };
+    const foundList = [];
+    document.getElementById('vgTitle').textContent = 'AI GALLERY SCAN (LIVE)...';
+    document.getElementById('vgBody').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
+        <div id="vgProg" style="font-size:11px;color:#00e5ff">Scanning 1-50...</div>
+        <button type="button" class="hud-btn danger" id="vgStopScan">STOP SCAN</button>
+      </div>
+      <div id="vgHits" class="vg-grid"></div>`;
+    document.getElementById('vgStopScan').onclick = () => { scanStop = true; if (!foundList.length) openGrid(type, 0, []); else { const pEl = document.getElementById('vgProg'); if (pEl) pEl.textContent = `Stopped (${foundList.length} matches shown)`; } };
     ov.classList.add('on');
-    say('[calm] میں پوری گیلری اسکین کر کے ڈھونڈ رہا ہوں۔', 'calm');
+    say('[calm] پوری گیلری پچاس پچاس کے بیچ میں اسکین کر رہا ہوں، ملنے والی تصاویر اسکرین پر آتی جائیں گی۔', 'calm');
 
-    for (let off = 0; !scanStop && off < 80; off += 10) {
-      const r = JSON.parse(N.searchGalleryThumbs(type, '', off, 10));
+    let totalFiles = 0, announcedFirst = false;
+    for (let off = 0; !scanStop; off += 50) {
+      const r = JSON.parse(N.searchGalleryThumbs(type, '', off, 50));
       if (!r.ok || !r.items.length) break;
-      const tot = r.totalCount || off + r.items.length;
-      const pEl = document.getElementById('vgProg'); if (pEl) pEl.textContent = `Scanning ${off + 1}-${off + r.items.length} of ${tot} files...`;
-      const hit = await askVisionBatch(r.items, goal);
-      if (scanStop) return;
-      if (hit && hit.index >= 0 && r.items[hit.index]) {
-        const found = r.items[hit.index];
-        log(`Mil gayi (${off + hit.index + 1}/${tot}): ${found.name}`, 'vichi');
-        showSingle(found, hit.reason_ur || '');
-        return say(`[warm] فائل مل گئی ہے، اسکرین پر دکھا رہا ہوں۔ ${hit.reason_ur || ''}`, 'warm');
+      totalFiles = r.totalCount || (off + r.items.length);
+      const bStart = off + 1, bEnd = off + r.items.length;
+      const pEl = document.getElementById('vgProg');
+      if (pEl) pEl.textContent = `Scanning ${bStart}-${bEnd} / ${totalFiles} | Found: ${foundList.length}`;
+
+      for (let c = 0; !scanStop && c < r.items.length; c += 25) {
+        const sub = r.items.slice(c, c + 25);
+        let hits = await askVisionBatch(sub, goal);
+        if (!hits.length && sub.length > 10) {
+          for (let j = 0; !scanStop && j < sub.length; j += 10) {
+            const sh = await askVisionBatch(sub.slice(j, j + 10), goal);
+            sh.forEach(x => hits.push({ index: j + x.index, reason_ur: x.reason_ur }));
+          }
+        }
+        if (scanStop) return;
+        if (hits.length) {
+          const grid = document.getElementById('vgHits');
+          hits.forEach(h => {
+            const it = sub[h.index];
+            if (!it || foundList.some(x => x.uri === it.uri)) return;
+            const idx = foundList.push(it) - 1;
+            log(`Match #${idx + 1}: ${it.name} ${h.reason_ur ? '(' + h.reason_ur + ')' : ''}`, 'vichi');
+            if (grid) {
+              const card = document.createElement('div'); card.className = 'vg-card';
+              card.innerHTML = `${it.b64 ? `<img src="data:image/jpeg;base64,${it.b64}">` : '<div style="padding:36px 4px">MEDIA</div>'}${it.isVideo ? `<span class="vg-dur">${it.durSec}s</span>` : ''}<div style="padding:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.name}</div>`;
+              card.onclick = () => showSingle(it, h.reason_ur || '');
+              grid.appendChild(card);
+            }
+          });
+          if (!announcedFirst) { announcedFirst = true; say('[warm] تصاویر ملنا شروع ہو گئی ہیں، باقی گیلری بھی اسکین ہو رہی ہے۔', 'warm'); }
+          if (pEl) pEl.textContent = `Scanning ${bStart}-${bEnd} / ${totalFiles} | Found: ${foundList.length}`;
+        }
       }
       if (!r.hasMore) break;
     }
-    if (!scanStop) { openGrid(type, 0, []); return say('[curious] میچ نہیں ملا، پوری گیلری گرڈ کھول دی ہے۔', 'curious'); }
+    if (!scanStop) {
+      const pEl = document.getElementById('vgProg'), sb = document.getElementById('vgStopScan');
+      if (sb) sb.style.display = 'none';
+      if (foundList.length) {
+        if (pEl) pEl.textContent = `Scan Complete (${totalFiles} files) — ${foundList.length} matches found!`;
+        say(`[cheerful] پوری گیلری اسکین مکمل ہو گئی، کل ${foundList.length} تصاویر ملی ہیں۔`, 'cheerful');
+      } else {
+        openGrid(type, 0, []);
+        say('[curious] پوری گیلری میں میچ نہیں ملا، گرڈ کھول دی ہے۔', 'curious');
+      }
+    }
   }
 
   const prev = window.runCommand;
