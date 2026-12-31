@@ -27,6 +27,30 @@ class VichiNotifBrainService : NotificationListenerService() {
             ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
+        fun saveProactive(ctx: Context, kind: String, data: String) {
+            val sp = ctx.getSharedPreferences("vichi_proactive_queue", Context.MODE_PRIVATE)
+            val arr = try { JSONArray(sp.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            val next = JSONArray()
+            for (i in maxOf(0, arr.length() - 14) until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("data") != data) next.put(o)
+            }
+            next.put(JSONObject().put("kind", kind).put("data", data.take(140)).put("ts", System.currentTimeMillis()))
+            sp.edit().putString("items", next.toString()).apply()
+            try {
+                val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("vichi_reminders", "V.I.C.H.I Reminders", android.app.NotificationManager.IMPORTANCE_HIGH))
+                val n = androidx.core.app.NotificationCompat.Builder(ctx, "vichi_reminders")
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("V.I.C.H.I Proactive ($kind)")
+                    .setContentText(data.take(90)).setAutoCancel(true).build()
+                nm.notify(("pro_$data").hashCode(), n)
+            } catch (_: Exception) {}
+        }
+
+        fun getProactiveJson(ctx: Context): String = ctx.getSharedPreferences("vichi_proactive_queue", Context.MODE_PRIVATE).getString("items", "[]") ?: "[]"
+        fun clearProactive(ctx: Context) { ctx.getSharedPreferences("vichi_proactive_queue", Context.MODE_PRIVATE).edit().putString("items", "[]").apply() }
+
         fun recentJson(): String = synchronized(recent) {
             val arr = JSONArray(); recent.forEach { arr.put(it) }; arr.toString()
         }
@@ -60,11 +84,13 @@ class VichiNotifBrainService : NotificationListenerService() {
             if (Regex("(?i)pm|sham|shaam|raat").containsMatchIn(timeM.value) && hr in 1..11) hr += 12
             val alarmHr = (hr - 1).coerceIn(0, 23)
             lastSuggestedAlarm = "$alarmHr:00|$title|$text"
+            saveProactive(this, "alarm", lastSuggestedAlarm)
             MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('alarm', ${JSONObject.quote(lastSuggestedAlarm)});")
         }
 
         // 3. Proactive Birthday Detection
         if (Regex("(?i)(birthday|janamdin|salgirah|bday)").containsMatchIn(full)) {
+            saveProactive(this, "birthday", full.take(120))
             MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', ${JSONObject.quote(full.take(120))});")
         }
     }

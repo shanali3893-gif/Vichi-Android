@@ -25,6 +25,7 @@ object SelfResearchEngine {
         val safeR = reason.replace(rxSec, "[REDACTED]").take(140)
         val entry = "[$ts] Goal: $safeG | Issue: $safeR${if (lesson.isNotBlank()) " | Fix: $lesson" else ""}"
         mistakePrefs(ctx).edit().putString(key, entry).apply()
+        VichiGovernor.pruneStale(ctx)
         try {
             val f = java.io.File(ctx.filesDir, "vichi_evolution_log.md")
             f.appendText("- $entry\n")
@@ -52,7 +53,34 @@ object SelfResearchEngine {
         else f.readLines().takeLast(15).joinToString("\n")
     } catch (_: Exception) { "Log read error." }
 
-    fun recordMissingFeature(ctx: Context, cmd: String, note: String = "Missing native capability") = recordMistake(ctx, "[MISSING FEATURE] $cmd", note, "Generate Termux patch")
+    fun enqueueEvolutionItem(ctx: Context, title: String, reason: String, priority: String = "MED") {
+        val rx = Regex("(AIza[0-9A-Za-z_-]{15,}|sk-[0-9A-Za-z_-]{12,}|\\b\\d{4,8}\\b(?=.*(?:otp|pin|code)))", RegexOption.IGNORE_CASE)
+        val safeT = title.replace(rx, "[REDACTED]").take(80)
+        val safeR = reason.replace(rx, "[REDACTED]").take(140)
+        try {
+            val f = java.io.File(ctx.filesDir, "evolution_queue.json")
+            val arr = try { if (f.exists()) org.json.JSONArray(f.readText()) else org.json.JSONArray() } catch (_: Exception) { org.json.JSONArray() }
+            val next = org.json.JSONArray()
+            for (i in maxOf(0, arr.length() - 24) until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (!o.optString("title").equals(safeT, true)) next.put(o)
+            }
+            next.put(JSONObject().put("title", safeT).put("reason", safeR).put("priority", priority).put("status", "PENDING").put("ts", System.currentTimeMillis()))
+            f.writeText(next.toString(2))
+            val dl = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "VICHI")
+            if (dl.exists() || dl.mkdirs()) java.io.File(dl, "evolution_queue.json").writeText(next.toString(2))
+        } catch (_: Exception) {}
+    }
+
+    fun getEvolutionQueue(ctx: Context): String = try {
+        val f = java.io.File(ctx.filesDir, "evolution_queue.json")
+        if (!f.exists()) "[]" else f.readText()
+    } catch (_: Exception) { "[]" }
+
+    fun recordMissingFeature(ctx: Context, cmd: String, note: String = "Missing native capability") {
+        recordMistake(ctx, "[MISSING FEATURE] $cmd", note, "Generate Termux patch")
+        enqueueEvolutionItem(ctx, cmd, note, "HIGH")
+    }
 
     fun getSummary(ctx: Context): String {
         val keys = prefs(ctx).all.keys.take(10)
@@ -97,10 +125,17 @@ object SelfResearchEngine {
 
             val rawInfo = "Wiki: ${wiki.take(1200)}\nReddit: ${reddit.take(1200)}\nWeb: $ddg"
             val prompt = "Extract practical steps/facts in crisp Roman Urdu + 1 short Urdu summary for: '$topic'\n$rawInfo"
-            val ans = VichiAiClient.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, true)
+            val ans = VichiAiClient.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, true, "BACKGROUND")
                 ?: ddg.take(400).ifBlank { "Online research result nahi mila." }
 
-            saveKnowledge(ctx, topic, ans)
+            var finalAns = ans
+            if (speakResult && ans.length > 40 && cfg.optString("geminiKey").isNotBlank()) {
+                val criticPrompt = "Verify this draft ONLY against the raw source snippets below. Remove any unsupported/hallucinated claims and keep crisp Roman Urdu steps:\nDRAFT:\n${ans.take(1200)}\nSOURCES:\n${rawInfo.take(2000)}"
+                val verified = VichiAiClient.callAi(criticPrompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, false, "BACKGROUND")
+                if (!verified.isNullOrBlank()) finalAns = "[Verified v7]\n" + verified
+            }
+            if (!finalAns.startsWith("[Verified")) finalAns = "[BG-Unverified]\n" + finalAns
+            saveKnowledge(ctx, topic, finalAns)
             if (speakResult) {
                 bridge.logFromBg("Learned & Saved [$topic]:\n$ans", "vichi")
                 bridge.speakFromBg("تحقیق مکمل ہو گئی ہے اور معلومات محفوظ کر لی ہیں۔")

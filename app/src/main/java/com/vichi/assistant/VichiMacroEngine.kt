@@ -26,6 +26,14 @@ object VichiMacroEngine {
         prefs(ctx).edit().putString(k, clean.takeLast(8).joinToString(" -> ")).apply()
     }
 
+    fun demote(ctx: Context, goal: String) {
+        val k = normalizeKey(goal)
+        val p = prefs(ctx)
+        val fails = p.getInt("fail_$k", 0) + 1
+        if (fails >= 2) p.edit().remove(k).remove("fail_$k").apply()
+        else p.edit().putInt("fail_$k", fails).apply()
+    }
+
     fun getHint(ctx: Context, goal: String): String {
         val k = normalizeKey(goal)
         return prefs(ctx).getString(k, "") ?: ""

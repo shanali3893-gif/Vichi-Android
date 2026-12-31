@@ -157,6 +157,6 @@ Return ONLY JSON: {"query":"search query","action":"play|search|shorts|download"
         bridge.speakFromBg(if (minute > 0) "ویڈیو پلے ہو گئی ہے۔ آپ کا سین تقریباً $minute منٹ پر ہے۔" else "یوٹیوب ویڈیو چلا دی ہے۔")
     }
 
-    internal fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String): String? =
-        VichiAiClient.callAi(prompt, gKey, gModel, cKey, cModel, prompt.contains("ONLY JSON", ignoreCase = true))
+    internal fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = prompt.contains("ONLY JSON", ignoreCase = true), lane: String = "INTERACTIVE"): String? =
+        VichiAiClient.callAi(prompt, gKey, gModel, cKey, cModel, jsonMode, false, lane)
 }

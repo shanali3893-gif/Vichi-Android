@@ -163,7 +163,9 @@
       log(saved.ok ? `AI Edited Photo saved: Pictures/VICHI/${saved.name}` : 'Save error', saved.ok ? 'vichi' : 'err');
       say(saved.ok ? '[cheerful] آپ کی تصویر اے آئی سے ایڈٹ کر کے گیلری میں محفوظ کر دی ہے۔' : '[serious] تصویر محفوظ نہیں ہو سکی۔', 'cheerful');
     } catch (e) {
-      log(`AI Image fallback: ${e.message}. Offline filter use ho sakta hai ("photo warm/bw filter").`, 'err');
+      log(`Gemini Edit unavailable (${e.message}) — Smart Fallback: ChatGPT ya Offline Filter...`, 'warn');
+      if (/chatgpt|best\s*app/i.test(prompt)) { VichiNative.openApp('com.openai.chatgpt', 'ChatGPT'); say('[warm] جیمنی ایڈٹ دستیاب نہیں، چیٹ جی پی ٹی کھول دیا ہے۔', 'warm'); }
+      else { const fb = /warm/i.test(prompt) ? 'warm' : (/black|bw/i.test(prompt) ? 'bw' : 'bright'); const fr = JSON.parse(VichiNative.editPhotoFilter(latest.uri, fb)); if (fr.ok) { log('Auto Offline Filter applied: ' + fr.name, 'vichi'); say('[warm] اے آئی کوٹا کے باعث آف لائن فلٹر لگا کر محفوظ کر دیا ہے۔', 'warm'); } }
     }
   }
 

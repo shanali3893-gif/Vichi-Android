@@ -29,8 +29,12 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
         return try { JSONObject(saved) } catch (_: Exception) { JSONObject() }
     }
 
+    @Volatile private var activeTaskId = ""
+
     fun stop() {
         isRunning = false
+        if (activeTaskId.isNotBlank()) { VichiGovernor.releaseTask(activeTaskId); activeTaskId = "" }
+        VichiGovernor.setState(VichiGovernor.State.IDLE, "")
         confirmAnswer = false
         confirmLatch?.countDown()
         VichiBubbleService.activeBubble?.setBubbleState("V", false)
@@ -70,7 +74,13 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
             return JSONObject().put("ok", false).put("message", "Accessibility ON karein").toString()
         }
         // Dedicated agents work even offline; AI loop checks keys internally if needed
+        if (VichiGovernor.isBusyByOther("a11y_agent")) {
+            bridge.speakFromBg("ابھی دوسرا کام چل رہا ہے، پہلے اسے مکمل ہونے دیں۔")
+            return JSONObject().put("ok", false).put("message", "Another task active").toString()
+        }
         stop()
+        activeTaskId = VichiGovernor.tryClaimTask("a11y_agent", goal) ?: ""
+        VichiGovernor.setState(VichiGovernor.State.AGENT_RUNNING, goal)
         val showB = ctx.getSharedPreferences("vichi_prefs", Context.MODE_PRIVATE).getBoolean("bubble_while_work", true)
         val hasMicB = android.os.Build.VERSION.SDK_INT < 34 || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (showB && hasMicB && !VichiBubbleService.isRunning && android.provider.Settings.canDrawOverlays(ctx)) {
@@ -102,7 +112,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
     }
 
     private fun runLoop(goal: String, cfg: JSONObject) {
-        val hist = mutableListOf<String>(); var lastScreenHash = 0; var prevTexts = emptySet<String>(); var sameScreenCnt = 0
+        val hist = mutableListOf<String>(); var lastScreenHash = 0; var prevTexts = emptySet<String>(); var sameScreenCnt = 0; var taskAiCalls = 0
         VichiBubbleService.activeBubble?.setBubbleState("AI", true)
         bridge.logFromBg("Background Agent shuru: $goal", "warn")
         try {
@@ -154,6 +164,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                     if (sameScreenCnt == 2) hist.add("RECOVERY: Screen unchanged! Scroll, press back if wrong tab/chat, or tap exact cx/cy.")
                     if (sameScreenCnt >= 4) {
                         bridge.logFromBg("Screen atak gayi thi — galti note kar ke rok diya.", "warn")
+                        VichiMacroEngine.demote(ctx, goal)
                         SelfResearchEngine.recordMistake(ctx, goal, "Stuck on $curPkg after ${hist.takeLast(2)}")
                         bridge.speakFromBg("اسکرین آگے نہیں بڑھی، میں نے یہ مسئلہ نوٹ کر لیا ہے تاکہ اگلی بار بہتر کروں۔")
                         break
@@ -167,7 +178,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 val prompt = """You are an Autonomous Android UI Automation Agent with Self-Thinking and Self-Learning capabilities. Goal: "$goal". Step: $step/14.
 Previous actions: ${hist.takeLast(5).joinToString(" -> ")}
 Screen JSON: $screen
-Learned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
+TRUST RAW Screen JSON & VERIFIED EVIDENCE over any [BG-Unverified] note.\nVerified OS Evidence: ${VichiGovernor.getVerifiedEvidence(ctx, curPkg)}\nLearned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
 Remembered Screen Content: YT=[${VichiAgentHelper.getSeen(ctx, "youtube")}] CS=[${VichiAgentHelper.getSeen(ctx, "cloudstream")}]
 ${VichiAgentHelper.getLearnedAction(ctx, curPkg, "click")?.let { "LEARNED BUTTON ($curPkg): target=${it.first}\n" } ?: ""}${VichiMacroEngine.getHint(ctx, goal).let { if (it.isNotBlank()) "VERIFIED WINNING PATH HINT: $it\n" else "" }}${if (pastMistakes.isNotBlank()) "PAST MISTAKES TO AVOID:\n$pastMistakes" else ""}
 ${AppPlaybooks.guideFor(screen)}
@@ -183,6 +194,7 @@ Thinking Framework:
 4. Choose the most direct, efficient action to reach the goal.
 Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
 
+                if (++taskAiCalls > 16) { bridge.logFromBg("Task AI budget cap (16) hit.", "warn"); VichiMacroEngine.demote(ctx, goal); break }
                 val needVision = sameScreenCnt >= 2 || (hist.lastOrNull()?.startsWith("FAILED_") == true)
                 val shot = if (needVision) a11y.captureScreenBase64() else ""
                 val raw = (if (shot.isNotBlank()) {
@@ -190,7 +202,8 @@ Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"o
                     bridge.logFromBg("[Vision Fallback] Screen visually dekh raha hoon...", "warn")
                     MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, ${JSONObject.quote(curPkg)}, 'vision', 'Inspecting screenshot');")
                     VichiAiClient.callAiWithImage(prompt + "\nVISUAL MODE: Use attached screenshot (${dm.widthPixels}x${dm.heightPixels}px) to locate unlabeled buttons and return exact click_xy.", shot, cfg)
-                } else callAiRaw(prompt, cfg, true)) ?: run {
+                } else callAiRaw(prompt, cfg, true))
+                if (raw == null) {
                     val errM = VichiAiClient.lastError.ifBlank { "AI response null" }
                     bridge.logFromBg("Agent AI Error: $errM", "err")
                     SelfResearchEngine.recordMistake(ctx, goal, "AI failed: $errM")
@@ -222,6 +235,7 @@ Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"o
                         if (ok) {
                             hist.add("click($target)")
                             VichiAgentHelper.learnAction(ctx, curPkg, "click", target, 0f, 0f)
+                            VichiGovernor.recordEvidence(ctx, curPkg, "click", target, true)
                         } else hist.add("FAILED_CLICK($target)")
                         Thread.sleep(1500)
                     }
@@ -255,8 +269,18 @@ Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"o
                         break
                     }
                     "done" -> {
+                        val isActionGoal = Regex("(open|kholo|send|bhejo|claim|search|play|type|scroll|msg|message|like|follow|delete)", RegexOption.IGNORE_CASE).containsMatchIn(goal)
+                        val badLast = hist.lastOrNull()?.startsWith("FAILED_") == true
+                        val noProgress = isActionGoal && hist.isEmpty() && curPkg == ctx.packageName
+                        if (noProgress || badLast || curPkg == "com.android.systemui") {
+                            val why = if (noProgress) "Still inside V.I.C.H.I with 0 actions" else if (badLast) "Last action failed" else "Notification overlay active"
+                            hist.add("EVAL_REJECTED($why)")
+                            bridge.logFromBg("[Evaluator] Premature done rejected: $why", "warn")
+                            continue
+                        }
                         completedCleanly = true
                         VichiMacroEngine.recordSuccess(ctx, goal, hist)
+                        VichiGovernor.recordEvidence(ctx, curPkg, "done", goal.take(40), true)
                         bridge.speakFromBg(reply.ifBlank { "کام مکمل ہو گیا۔" })
                         break
                     }

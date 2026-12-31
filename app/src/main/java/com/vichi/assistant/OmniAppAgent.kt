@@ -30,11 +30,18 @@ object OmniAppAgent {
         if (l.contains("screenshot") || l.contains("screen shot")) { DeviceQuickController.takeScreenshot(bridge); return true }
         for ((k, names) in tiles) {
             if (l.contains(k) && Regex("(on|off|band|chalu|toggle|karo|kro)").containsMatchIn(l)) {
-                DeviceQuickController.toggleQuickTile(names, bridge); return true
+                val wantOn = if (Regex("\\b(on|chalu)\\b").containsMatchIn(l)) true else if (Regex("\\b(off|band)\\b").containsMatchIn(l)) false else null
+                DeviceQuickController.toggleQuickTile(names, bridge, wantOn); return true
             }
         }
         if (l.contains("developer option") || l.contains("gaming setting")) { DeviceQuickController.openDevOptions(ctx, bridge); return true }
-        if (l.contains("battery") && Regex("(optimize|faltu|background|drain|usage)").containsMatchIn(l)) { DeviceQuickController.openBatterySettings(ctx, bridge); return true }
+        if (l.contains("battery") && Regex("(optimize|faltu|background|drain|usage)").containsMatchIn(l)) {
+            DeviceQuickController.openBatterySettings(ctx, bridge); Thread.sleep(1600)
+            val dump = a11y.dumpScreenTree()
+            val apps = try { val ns = JSONObject(dump).optJSONArray("nodes"); (0 until (ns?.length() ?: 0)).mapNotNull { ns?.optJSONObject(it)?.optString("text")?.trim() }.filter { it.length in 3..30 && !it.contains("battery", true) }.distinct().take(6) } catch (_: Exception) { emptyList() }
+            if (apps.isNotEmpty()) bridge.logFromBg("Battery Screen Apps: " + apps.joinToString(", "), "vichi")
+            return if (Regex("(optimize|restrict|band|stop)").containsMatchIn(l)) false else true
+        }
 
         // 2. Simosa / My Zong Daily MB Claim & Streak
         if (l.contains("simosa") || (l.contains("zong") && Regex("(mb|claim|streak|step|bundle|balance)").containsMatchIn(l))) {
@@ -65,10 +72,23 @@ object OmniAppAgent {
                 Thread.sleep(600); a11y.typeText("unsubscribe", "Search", true); Thread.sleep(1800)
                 bridge.logFromBg("Promotional/fazol emails dhoondh li hain.", "vichi")
                 runner.awaitConfirmAndClick("کیا میں فضول ای میلز کو منتخب کر کے ڈیلیٹ کر دوں؟ ببل پر ہاں یا نا دبائیں۔", "Delete")
+            } else if (l.contains("account") || l.contains("sab")) {
+                val dm = a11y.resources.displayMetrics; a11y.clickAt(dm.widthPixels * 0.90f, dm.heightPixels * 0.065f)
+                Thread.sleep(900); bridge.speakFromBg("جی میل اکاؤنٹ سوئچر کھول دیا ہے، سب اکاؤنٹس دیکھ لیں۔")
+            } else if (l.contains("otp") || l.contains("code") || l.contains("login")) {
+                var otp = VichiNotifBrainService.lastOtp
+                if (otp.isBlank()) {
+                    a11y.clickByText("Search in mail") || a11y.clickByText("Search"); Thread.sleep(600)
+                    a11y.typeText("verification code", "Search", true); Thread.sleep(1900)
+                    val m = Regex("(?i)(?:code|otp|pin)[^\\d]{0,16}(\\d{4,8})").find(a11y.dumpScreenTree())
+                    otp = m?.groupValues?.get(1) ?: ""
+                    if (otp.isNotBlank()) { VichiNotifBrainService.lastOtp = otp; VichiNotifBrainService.lastOtpSource = "Gmail" }
+                }
+                if (otp.isNotBlank()) { bridge.logFromBg("Gmail OTP Ready: $otp", "vichi"); bridge.speakFromBg("جی میل سے او ٹی پی کوڈ $otp مل گیا ہے۔") }
+                else { bridge.speakFromBg("جی میل میں نیا کوڈ نہیں ملا، اے آئی سے کوشش کر رہا ہوں۔"); return false }
             } else {
                 val otp = VichiNotifBrainService.lastOtp
-                val msg = if (otp.isNotBlank()) "آخری او ٹی پی کوڈ $otp ہے۔" else "جی میل کھول دیا ہے۔"
-                bridge.speakFromBg(msg)
+                bridge.speakFromBg(if (otp.isNotBlank()) "آخری او ٹی پی کوڈ $otp ہے۔" else "جی میل کھول دیا ہے۔")
             }
             return true
         }

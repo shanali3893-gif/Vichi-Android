@@ -123,6 +123,8 @@ class VichiAccessibilityService : AccessibilityService() {
                     if (hint.isNotEmpty()) put("hint", hint.take(50))
                     put("clickable", node.isClickable)
                     put("editable", node.isEditable)
+                    if (node.isCheckable) put("checked", node.isChecked)
+                    if (Build.VERSION.SDK_INT >= 30 && !node.stateDescription.isNullOrBlank()) put("state", node.stateDescription.toString().take(24))
                     val cn = node.className?.toString()?.substringAfterLast('.') ?: ""
                     if (cn.isNotEmpty()) put("cls", cn)
                     put("cx", rect.centerX())

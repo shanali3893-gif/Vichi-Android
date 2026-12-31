@@ -102,7 +102,7 @@
       if (Array.isArray(j.matches)) return j.matches.filter(m => m && m.index >= 0 && items[m.index]);
       return (typeof j.index === 'number' && j.index >= 0 && items[j.index]) ? [{ index: j.index, reason_ur: j.reason_ur || '' }] : [];
     };
-    if (window.VichiAI) { try { const vt = await VichiAI.vision(parts, { jsonMode: true, timeoutMs: 22000 }); if (vt) return parseRes(vt); } catch {} }
+    if (window.VichiAI) { try { const vt = await VichiAI.vision(parts, { jsonMode: true, timeoutMs: 22000, lane: 'GALLERY' }); if (vt) return parseRes(vt); } catch {} }
     for (const m of [...new Set([cfg().geminiModel || 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])]) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -150,7 +150,7 @@
     ov.classList.add('on');
     say('[calm] پوری گیلری پچاس پچاس کے بیچ میں اسکین کر رہا ہوں، ملنے والی تصاویر اسکرین پر آتی جائیں گی۔', 'calm');
 
-    let totalFiles = 0, announcedFirst = false;
+    let totalFiles = 0, announcedFirst = false, apiCalls = 0;
     for (let off = 0; !scanStop; off += 50) {
       const r = JSON.parse(N.searchGalleryThumbs(type, '', off, 50));
       if (!r.ok || !r.items.length) break;
@@ -160,7 +160,8 @@
       if (pEl) pEl.textContent = `Scanning ${bStart}-${bEnd} / ${totalFiles} | Found: ${foundList.length}`;
 
       for (let c = 0; !scanStop && c < r.items.length; c += 25) {
-        const sub = r.items.slice(c, c + 25);
+        if (apiCalls >= 14) { log('Gallery quota guard (14 calls) — remaining quota reserved for chat!', 'warn'); scanStop = true; const pE = document.getElementById('vgProg'); if (pE) pE.textContent = `Paused at ${bStart}-${bEnd}/${totalFiles} (Quota Guard: ${foundList.length} matches)`; break; }
+        const sub = r.items.slice(c, c + 25); apiCalls++;
         let hits = await askVisionBatch(sub, goal);
         if (!hits.length && sub.length > 10) {
           for (let j = 0; !scanStop && j < sub.length; j += 10) {

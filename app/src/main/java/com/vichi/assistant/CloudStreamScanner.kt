@@ -24,7 +24,7 @@ object CloudStreamScanner {
         SocialSkillCache.getSelector(ctx, pkg, actionKey)?.let { if (a11y.clickByText(it)) return true }
         for (c in candidates) if (a11y.clickByText(c)) { SocialSkillCache.learnSelector(ctx, pkg, actionKey, c); return true }
         val ai = YouTubeAgent.callAi("Find UI button text/desc for '$actionKey' on CloudStream screen:\n${a11y.dumpScreenTree()}\nReturn ONLY JSON: {\"target\":\"exact text\",\"x\":0,\"y\":0}",
-            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), true, "AGENT_HELPER")
         if (!ai.isNullOrBlank()) {
             val jo = try { JSONObject(ai.replace(Regex("```json|```"), "").trim()) } catch (_: Exception) { null }
             val tgt = jo?.optString("target", "") ?: ""
@@ -75,7 +75,7 @@ object CloudStreamScanner {
         a11y.clickAt(dm.widthPixels * 0.10f, dm.heightPixels * 0.96f); Thread.sleep(1400)
         val raw = extractClean(a11y.dumpScreenTree()).take(16)
         val ai = YouTubeAgent.callAi("Classify these CloudStream Home titles into movies, anime, series:\n${raw.joinToString(" | ")}\nReturn ONLY JSON: {\"movies\":[],\"anime\":[],\"series\":[]}",
-            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), true, "BACKGROUND")
         if (!ai.isNullOrBlank()) {
             val clean = ai.replace(Regex("```json|```"), "").trim()
             MainActivity.activeInstance?.evalJs("window.__onCsLearnedSync && window.__onCsLearnedSync(${JSONObject.quote(clean)});")

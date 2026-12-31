@@ -26,7 +26,8 @@ object VichiAiClient {
         jsonMode
     )
 
-    fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true, useSearch: Boolean = false): String? {
+    fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true, useSearch: Boolean = false, lane: String = "INTERACTIVE"): String? {
+        if (!VichiGovernor.allowAiCall(lane)) { lastError = "Quota reserved ($lane lane)"; return null }
         lastError = if (gKey.isBlank() && cKey.isBlank()) "Gemini/Claude key missing" else ""
         val now = System.currentTimeMillis()
         if (gKey.isNotBlank()) {
@@ -71,7 +72,8 @@ object VichiAiClient {
         return null
     }
 
-    fun callAiWithImage(prompt: String, imgB64: String, cfg: JSONObject): String? {
+    fun callAiWithImage(prompt: String, imgB64: String, cfg: JSONObject, lane: String = "INTERACTIVE"): String? {
+        if (!VichiGovernor.allowAiCall(lane)) { lastError = "Vision quota reserved ($lane)"; return null }
         val gKey = cfg.optString("geminiKey")
         if (imgB64.isBlank() || gKey.isBlank()) return callAi(prompt, cfg, true)
         val gModel = cfg.optString("geminiModel", "gemini-3.5-flash-lite")

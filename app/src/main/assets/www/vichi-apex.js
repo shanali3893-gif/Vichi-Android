@@ -109,6 +109,68 @@
       if (/(analyze|translate|explain)/i.test(l) && window.VichiAI) { const ans = await VichiAI.askText('Explain or translate this copied text concisely in Roman Urdu:\n' + cb.slice(0, 2000)); if (ans) { log(ans, 'vichi'); return say('[warm] کلپ بورڈ کا خلاصہ اسکرین پر ہے۔', 'warm'); } }
       return say('[warm] کلپ بورڈ کا متن اسکرین پر دکھا دیا ہے۔', 'warm');
     }
+    if (/\bpdf\b/i.test(l) && /(dhoondo|dhundo|find|search|padho|parho|read|summary|summarize|dikhao|open|kholo)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const q = cmd.replace(/\b(pdf|dhoondo|dhundo|find|search|padho|parho|read|summary|summarize|dikhao|open|kholo|meri|mera|download|wali|ka|ki|ke|ko|se|karo|kro)\b/gi, ' ').trim();
+      const res = JSON.parse(N.findPdfs ? N.findPdfs(q) : '{"ok":false,"items":[]}');
+      if (!res.ok || !res.items || !res.items.length) { log('Koi matching PDF file nahi mili.', 'warn'); return say('[calm] فون میں یہ پی ڈی ایف فائل نہیں ملی۔', 'calm'); }
+      const item = res.items[0];
+      log(`PDF Found (${res.items.length}): ${item.name} (${item.sizeKB}KB)`, 'vichi');
+      if (/(open|kholo)/i.test(l) && !/(padho|parho|read|summary|summarize)/i.test(l)) { N.openMediaUri(item.uri); return say('[warm] پی ڈی ایف کھول دی ہے۔', 'warm'); }
+      if (window.VichiAI && navigator.onLine && N.renderPdfPage) {
+        log('PDF pages render aur summarize ho rahe hain...', 'warn');
+        const parts = [{ text: `Read and summarize this PDF (${item.name}) concisely in Roman Urdu bullets + 1 short Urdu summary.` }];
+        for (let i = 0; i < 3; i++) {
+          const pg = JSON.parse(N.renderPdfPage(item.uri, i));
+          if (!pg.ok || !pg.b64) break;
+          parts.push({ inlineData: { mimeType: 'image/jpeg', data: pg.b64 } });
+          if (i + 1 >= (pg.pageCount || 1)) break;
+        }
+        const sum = await VichiAI.vision(parts, { timeoutMs: 25000 });
+        if (sum) { log(sum, 'vichi'); return say('[warm] پی ڈی ایف کا خلاصہ اسکرین پر موجود ہے۔', 'warm'); }
+      }
+      N.openMediaUri(item.uri); return say('[warm] پی ڈی ایف کھول دی ہے۔', 'warm');
+    }
+    if (/(proactive|pending)\s*(events?|alerts?|updates?)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const arr = JSON.parse(N.getProactiveEvents ? N.getProactiveEvents() : '[]');
+      if (/clear|saaf/i.test(l)) { N.clearProactiveEvents && N.clearProactiveEvents(); return log('Proactive queue clear kar di.', 'vichi'); }
+      log(arr.length ? arr.map(x => `[${x.kind}] ${x.data}`).join('\n') : 'Koi pending proactive alert nahi.', 'vichi');
+      return say(arr.length ? `[warm] آپ کے ${arr.length} پرو ایکٹو الرٹس محفوظ ہیں۔` : '[calm] کوئی نیا الرٹ نہیں ہے۔', 'calm');
+    }
+    if (/(?:daily|roz|har\s*roz).*(simosa|zong)|(simosa|zong).*(routine|auto)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const app = /zong/i.test(l) ? 'zong' : 'simosa';
+      const on = !/\b(off|band|cancel|stop)\b/i.test(l);
+      const hm = l.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje)?/);
+      let h = hm ? parseInt(hm[1], 10) : 9, m = hm && hm[2] ? parseInt(hm[2], 10) : 0;
+      if (hm && /pm|sham|raat/i.test(l) && h < 12) h += 12;
+      if (N.setDailyRoutine) N.setDailyRoutine(app, h, m, on);
+      log(`Daily ${app.toUpperCase()} Routine ${on ? 'ON (' + h + ':' + String(m).padStart(2, '0') + ')' : 'OFF'}`, 'vichi');
+      return say(on ? `[warm] روزانہ ${app} روٹین سیٹ کر دی ہے۔` : `[calm] روزانہ ${app} روٹین بند کر دی ہے۔`, 'warm');
+    }
+    if (/\bcatalog\b|\bmanga\s*list\b/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const ck = 'vichi_drive_index', list = JSON.parse(localStorage.getItem(ck) || '[]');
+      if (/(add|save|likh)/i.test(l)) {
+        const entry = cmd.replace(/.*?(?:add|save|likh)\s*(?:karo|kro)?\s*/i, '').trim();
+        if (entry) { list.unshift({ txt: entry, ts: Date.now() }); localStorage.setItem(ck, JSON.stringify(list.slice(0, 60))); log('Catalog saved: ' + entry, 'vichi'); return say('[warm] کیٹلاگ میں محفوظ کر لیا ہے۔', 'warm'); }
+      }
+      log(list.length ? list.map((x, i) => `${i + 1}. ${x.txt}`).join('\n') : 'Catalog khali hai ("catalog add <naam/link>" bolein).', 'vichi');
+      return say('[warm] کیٹلاگ اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
+    if (/(governance|quota|budget)\s*(status|check|dikhao|prune)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      if (/prune/i.test(l) && N.govPrune) { const pr = JSON.parse(N.govPrune()); log('Pruned stale records: ' + pr.pruned, 'vichi'); }
+      const gs = N.govStatus ? N.govStatus() : '{}'; log('Governor Status: ' + gs, 'vichi');
+      return say('[warm] گورننس اور کوٹا اسٹیٹس اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
+    if (/(evolution\s*queue|missing\s*features?|upgrade\s*list)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const q = JSON.parse(N.getEvolutionQueue ? N.getEvolutionQueue() : '[]');
+      log(q.length ? q.map((x, i) => `${i + 1}. [${x.priority}] ${x.title} — ${x.reason}`).join('\n') : 'Evolution queue khali hai.', 'vichi');
+      return say(q.length ? `[warm] ایوولیوشن کیو میں ${q.length} آئٹمز محفوظ ہیں۔` : '[calm] ایوولیوشن کیو خالی ہے۔', 'warm');
+    }
     if (/(galtiyan|mistakes?|evolution\s*log|error\s*log)\s*(dikhao|batao|show|padho|parho)?/i.test(l)) {
       log('> ' + cmd, 'user');
       const ev = N.getEvolutionLog ? N.getEvolutionLog() : 'Log available nahi.';

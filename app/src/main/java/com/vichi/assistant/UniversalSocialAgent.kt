@@ -35,7 +35,7 @@ object UniversalSocialAgent {
         // AI Self-Healing discovery & skill caching
         val dump = a11y.dumpScreenTree()
         val ai = YouTubeAgent.callAi("Find the UI button text/desc for '$actionKey' on this screen:\n$dump\nReturn ONLY JSON: {\"target\":\"exact text or desc\",\"x\":0,\"y\":0}",
-            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), true, "AGENT_HELPER")
         if (!ai.isNullOrBlank()) {
             val jo = try { JSONObject(ai.replace(Regex("```json|```"), "").trim()) } catch (_: Exception) { null }
             val tgt = jo?.optString("target", "") ?: ""

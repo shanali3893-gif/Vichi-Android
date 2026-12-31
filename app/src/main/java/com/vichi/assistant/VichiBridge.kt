@@ -24,6 +24,7 @@ class VichiBridge(private val activity: MainActivity) {
     private val handTracker by lazy { VichiHandTracker(activity) }
     private val analyzer by lazy { PhoneAnalyzerEngine(activity) }
     private val gallerySearch by lazy { GallerySearchEngine(activity) }
+    private val pdfReader by lazy { PdfReaderEngine(activity) }
     private val agentRunner by lazy { AccessibilityAgentRunner(activity, this) }
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -49,7 +50,7 @@ class VichiBridge(private val activity: MainActivity) {
         })
     }
 
-    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "6.2").toString()
+    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "7.0").toString()
 
     @JavascriptInterface fun torch(state: String): String {
         return try {
@@ -305,12 +306,13 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun editPhotoFilter(uriStr: String, filter: String): String = mediaEditor.editPhotoFilter(uriStr, filter)
     @JavascriptInterface fun readPhotoBase64(uriStr: String): String = mediaEditor.readPhotoBase64(uriStr)
     @JavascriptInterface fun saveBase64Photo(base64: String, prefix: String): String = mediaEditor.saveBase64Photo(base64, prefix)
-    @JavascriptInterface fun scheduleReminder(id: String, title: String, message: String, triggerAtMs: Long, category: String): String = reminders.scheduleReminder(id, title, message, triggerAtMs, category)
+    @JavascriptInterface fun scheduleReminder(id: String, title: String, message: String, triggerAtMs: Long, category: String): String = if (!VichiGovernor.claimOnce("rem:$title:$message", 4000L)) JSONObject().put("ok", true).put("deduped", true).toString() else reminders.scheduleReminder(id, title, message, triggerAtMs, category)
     @JavascriptInterface fun listReminders(): String = reminders.listReminders()
     @JavascriptInterface fun deleteReminder(id: String): String = reminders.deleteReminder(id)
     @JavascriptInterface fun checkUpdates(): String = reminders.checkSystemUpdateStatus()
 
     fun dispatchBubbleCommand(cmd: String) { /* VICHI_FULL_DISPATCH */
+        if (!cmd.lowercase().contains("ruko") && !cmd.lowercase().contains("stop") && !VichiGovernor.claimOnce("bubble:$cmd", 3500L)) return
         val l = cmd.lowercase().trim()
         if (Regex("(torch|flash).*(on|jalao)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("on"); speakFromBg("ٹارچ آن کر دی ہے۔"); return }
         if (Regex("(torch|flash).*(off|band)", RegexOption.IGNORE_CASE).containsMatchIn(l)) { torch("off"); speakFromBg("ٹارچ بند کر دی ہے۔"); return }
@@ -351,7 +353,7 @@ class VichiBridge(private val activity: MainActivity) {
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
     }
     @JavascriptInterface fun saveAgentCfg(cfgJson: String) = agentRunner.saveConfig(cfgJson)
-    @JavascriptInterface fun startAgent(goal: String, cfgJson: String): String = agentRunner.start(goal, cfgJson)
+    @JavascriptInterface fun startAgent(goal: String, cfgJson: String): String = if (!VichiGovernor.claimOnce("agent:$goal", 3000L)) JSONObject().put("ok", false).put("message", "Duplicate command skipped").toString() else agentRunner.start(goal, cfgJson)
     @JavascriptInterface fun stopAgent(): String { agentRunner.stop(); return JSONObject().put("ok", true).toString() }
     @JavascriptInterface fun confirmAgent(yes: Boolean): String { agentRunner.onUserConfirm(yes); return JSONObject().put("ok", true).toString() }
     @JavascriptInterface fun readScreenAgent(cfgJson: String) = agentRunner.readScreen(cfgJson)
@@ -409,6 +411,28 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun addCalendarEvent(t: String, d: String, ms: Long) = DeviceQuickController.addCalendarEvent(activity, t, d, ms, this)
     @JavascriptInterface fun getLearnedSummary(): String = SelfResearchEngine.getSummary(activity)
     @JavascriptInterface fun getEvolutionLog(): String = SelfResearchEngine.getEvolutionLog(activity)
+    @JavascriptInterface fun getEvolutionQueue(): String = SelfResearchEngine.getEvolutionQueue(activity)
+    @JavascriptInterface fun addEvolutionItem(title: String, reason: String): Boolean { SelfResearchEngine.enqueueEvolutionItem(activity, title, reason, "HIGH"); return true }
+    @JavascriptInterface fun govStatus(): String = VichiGovernor.statusJson(activity)
+    @JavascriptInterface fun govPrune(): String = VichiGovernor.pruneStale(activity)
+    @JavascriptInterface fun govCanCall(lane: String): Boolean = VichiGovernor.allowAiCall(lane)
+    @JavascriptInterface fun findPdfs(query: String): String = pdfReader.findPdfs(query, 15)
+    @JavascriptInterface fun renderPdfPage(uriStr: String, pageIdx: Int): String = pdfReader.renderPdfPageBase64(uriStr, pageIdx)
+    @JavascriptInterface fun getProactiveEvents(): String = VichiNotifBrainService.getProactiveJson(activity)
+    @JavascriptInterface fun clearProactiveEvents() { VichiNotifBrainService.clearProactive(activity) }
+    @JavascriptInterface fun setDailyRoutine(name: String, hour: Int, minute: Int, on: Boolean): String {
+        val cat = if (name.contains("zong", true)) "DAILY_ZONG" else "DAILY_SIMOSA"
+        val id = cat.lowercase()
+        if (!on) return reminders.deleteReminder(id)
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+            set(java.util.Calendar.MINUTE, minute.coerceIn(0, 59))
+            set(java.util.Calendar.SECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        val title = if (cat == "DAILY_ZONG") "Daily Zong MB Claim" else "Daily Simosa MB & Streak"
+        return reminders.scheduleReminder(id, title, "V.I.C.H.I routine: MB aur streak claim kar lein!", cal.timeInMillis, cat)
+    }
     @JavascriptInterface fun getClipboardText(): String = try { val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }
     @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)

@@ -38,12 +38,12 @@
       localStorage.setItem('vichi_turn_cnt', String(cnt));
       if (cnt % 10 === 0 && navigator.onLine && window.VichiAI && m.history.length >= 6) {
         const snippet = m.history.slice(-10).map(x => `${x.role}: ${x.text}`).join('\n');
-        VichiAI.askText(`Extract 1-3 permanent user preferences, goals, or personal facts from this chat. Return ONLY JSON array of short strings (e.g. ["User likes anime in Hindi"]). If none, return [].\n${snippet}`, { jsonMode: true }).then(raw => {
+        VichiAI.askText(`Extract 1-3 permanent user preferences, goals, or personal facts from this chat. Return ONLY JSON array of short strings (e.g. ["User likes anime in Hindi"]). If none, return [].\n${snippet}`, { jsonMode: true, lane: 'BACKGROUND' }).then(raw => {
           try {
             const arr = JSON.parse(String(raw || '').replace(/```json|```/g, '').trim());
             if (Array.isArray(arr) && arr.length) {
               const m2 = loadMem2();
-              arr.forEach(f => { const s = String(f || '').trim(); if (s.length > 4 && !m2.facts.includes(s)) m2.facts.push(s); });
+              arr.forEach(f => { const s = String(f || '').trim(); if (s.length > 4 && !/\b(otp|pin|password|api\s*key|sk-|aiza|reminder\s*set|sent\s*message|opened\s+app)\b/i.test(s) && !m2.facts.includes(s)) m2.facts.push(s); });
               m2.facts = m2.facts.slice(-40); localStorage.setItem(MEM2_KEY, JSON.stringify(m2));
               log('[Memory Consolidated] ' + arr.join(' | '), 'vichi');
             }
@@ -61,10 +61,29 @@
   const IMAGE_POOL = ['gemini-3.1-flash-image', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'];
   const CLAUDE_POOL = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
 
+  window.__onVichiState = (st, det) => {
+    const cs = document.getElementById('coreStatus');
+    if (cs && st && st !== 'IDLE') cs.textContent = st + (det ? ' // ' + det.slice(0, 14) : '');
+    else if (cs && st === 'IDLE') cs.textContent = 'MARK I // READY';
+  };
+  const laneHits = { INTERACTIVE: [], GALLERY: [], AGENT_HELPER: [], BACKGROUND: [] };
+  function allowLane(lane) {
+    const k = String(lane || 'INTERACTIVE').toUpperCase();
+    if (window.VichiNative && VichiNative.govCanCall) return !!VichiNative.govCanCall(k);
+    const now = Date.now(), cut = now - 60000;
+    Object.keys(laneHits).forEach(x => laneHits[x] = laneHits[x].filter(t => t >= cut));
+    if (k === 'BACKGROUND' && (laneHits.INTERACTIVE.length >= 14 || laneHits.BACKGROUND.length >= 4)) return false;
+    if (k === 'GALLERY' && (laneHits.GALLERY.length >= 10 || laneHits.INTERACTIVE.length >= 20)) return false;
+    if (k === 'AGENT_HELPER' && (laneHits.AGENT_HELPER.length >= 10 || laneHits.INTERACTIVE.length >= 18)) return false;
+    if (k === 'INTERACTIVE' && laneHits.INTERACTIVE.length >= 24) return false;
+    (laneHits[k] = laneHits[k] || []).push(now); return true;
+  }
+
   window.VichiAI = {
     async gemini(payload, opts = {}) {
       const key = getCfg().geminiKey;
       if (!key || !navigator.onLine) return { ok: false, error: 'Gemini key ya internet missing' };
+      if (!allowLane(opts.lane || 'INTERACTIVE')) return { ok: false, error: 'Quota reserved (' + (opts.lane || 'INTERACTIVE') + ')' };
       const now = Date.now(), all = [...new Set([opts.model || getCfg().geminiModel, ...(opts.pool || GEMINI_POOL)].filter(Boolean))];
       const ready = all.filter(m => (aiCooldown.get(m) || 0) <= now);
       const list = (ready.length ? ready : all.slice(0, 2)).slice(0, opts.maxTries || 5);

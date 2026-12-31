@@ -43,5 +43,8 @@ class ReminderReceiver : BroadcastReceiver() {
             .build()
 
         nm.notify(id.hashCode(), notif)
+        if (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG") {
+            ReminderEngine(context).scheduleReminder(id, title, msg, System.currentTimeMillis() + 86_400_000L, cat)
+        }
     }
 }

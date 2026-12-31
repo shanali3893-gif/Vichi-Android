@@ -56,7 +56,7 @@ object YouTubeScanner {
         val ai = YouTubeAgent.callAi("""Classify these YouTube Home feed titles into short topic names for two lists: growth (learning, tech, AI, skills, Islamic, fitness) vs entertainment (anime, movies, songs, gaming, sports, comedy).
 Titles: ${raw.joinToString(" | ")}
 Return ONLY JSON: {"growth":["topic1","topic2"],"entertainment":["topic1","topic2"]}""",
-            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"))
+            cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), true, "BACKGROUND")
         if (!ai.isNullOrBlank()) {
             val clean = ai.replace(Regex("```json|```"), "").trim()
             MainActivity.activeInstance?.evalJs("window.__onYtLearnedSync && window.__onYtLearnedSync(${JSONObject.quote(clean)});")

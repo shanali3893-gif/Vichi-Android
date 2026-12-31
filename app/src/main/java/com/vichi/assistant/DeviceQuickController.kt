@@ -23,21 +23,42 @@ object DeviceQuickController {
         return ok
     }
 
-    fun toggleQuickTile(tileNames: List<String>, bridge: VichiBridge): Boolean {
+    private fun tileIsOn(dump: String, tileNames: List<String>): Boolean? {
+        val nodes = try { org.json.JSONObject(dump).optJSONArray("nodes") } catch (_: Exception) { null } ?: return null
+        for (i in 0 until nodes.length()) {
+            val n = nodes.optJSONObject(i) ?: continue
+            val label = (n.optString("text") + " " + n.optString("desc")).lowercase()
+            if (tileNames.none { label.contains(it.lowercase()) }) continue
+            val st = n.optString("state").lowercase()
+            if (st.contains("on") || st.contains("enabled") || n.optBoolean("checked", false)) return true
+            if (st.contains("off") || st.contains("disabled") || (n.has("checked") && !n.optBoolean("checked"))) return false
+            if (label.contains(", on") || label.endsWith(" on")) return true
+            if (label.contains(", off") || label.endsWith(" off")) return false
+        }
+        return null
+    }
+
+    fun toggleQuickTile(tileNames: List<String>, bridge: VichiBridge, desiredOn: Boolean? = null): Boolean {
         val a11y = VichiAccessibilityService.instance ?: run {
             bridge.openAccessibilitySettings(); bridge.speakFromBg("کنٹرول کے لیے ایکسیسیبلٹی آن کریں۔"); return false
         }
         Thread {
-            a11y.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
-            Thread.sleep(900)
-            var hit = tileNames.any { a11y.clickByText(it) }
-            if (!hit) {
+            a11y.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS); Thread.sleep(900)
+            var dump = a11y.dumpScreenTree()
+            var curOn = tileIsOn(dump, tileNames)
+            if (curOn == null && !tileNames.any { dump.contains(it, true) }) {
                 a11y.scroll("left"); Thread.sleep(700)
-                hit = tileNames.any { a11y.clickByText(it) }
+                dump = a11y.dumpScreenTree(); curOn = tileIsOn(dump, tileNames)
             }
-            Thread.sleep(500)
+            if (desiredOn != null && curOn == desiredOn) {
+                a11y.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                bridge.speakFromBg("${tileNames.first()} پہلے سے ${if (desiredOn) "آن" else "بند"} ہے۔")
+                return@Thread
+            }
+            val hit = tileNames.any { a11y.clickByText(it) }
+            Thread.sleep(550)
             a11y.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            bridge.speakFromBg(if (hit) "${tileNames.first()} ٹوگل کر دیا ہے۔" else "${tileNames.first()} ٹائل اسکرین پر نہیں ملا۔")
+            bridge.speakFromBg(if (hit) "${tileNames.first()} ${if (desiredOn == true) "آن" else if (desiredOn == false) "بند" else "ٹوگل"} کر دیا ہے۔" else "${tileNames.first()} ٹائل اسکرین پر نہیں ملا۔")
         }.start()
         return true
     }

@@ -54,8 +54,14 @@
   }
   window.__vichiNormCmd = normCmd;
   function wrap(prev) {
+    var lastCmdKey = '', lastCmdTs = 0;
     var self = async function (raw) {
       var clean = normCmd(raw);
+      var ck = clean.toLowerCase(), nowTs = Date.now();
+      if (ck && !/^(?:vichi\s*)?(?:ruko|stop|agent\s*band)/.test(ck)) {
+        if (ck === lastCmdKey && nowTs - lastCmdTs < 2500) return;
+        lastCmdKey = ck; lastCmdTs = nowTs;
+      }
       try { if (await tryOpen(clean)) return; } catch (e) {}
       return prev ? prev.call(this, clean) : undefined;
     };
