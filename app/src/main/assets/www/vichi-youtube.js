@@ -139,7 +139,7 @@ Pick the single best video/song search query right now (respecting musicPref if 
     }
 
     if (/(youtube\s*(lists?|hub)|growth\s*list|entertainment\s*list)/i.test(l)) { log('> ' + cmd, 'user'); openListsModal(); return say('[warm] یوٹیوب ٹیسٹ ہب کھول دیا ہے۔', 'warm'); }
-    if (/(bore\s*ho\s*raha|bor\s*ho\s*rha|kya\s*dekhun|kuch\s*acha\s*lagao|suggest\s*video|mood\s*nahi)/i.test(l)) { log('> ' + cmd, 'user'); return autoPickWhenBored(); }
+    if (/(bore\s*ho\s*raha|bor\s*ho\s*rha|kya\s*dekhun|kuch\s*acha\s*lagao|suggest\s*video|mood\s*nahi|(?:koi|kuch)\s*(?:ach[aei]|acch[aei]|behtreen|mast|badhiya)\s*(?:si|sa)?\s*video|(?:youtube|yt).*\b(?:history|adhori|wahi\s*se|suggestion)\b)/i.test(l)) { log('> ' + cmd, 'user'); return /(history|adhori|wahi\s*se|suggestion)/i.test(l) ? runYtAgent('YouTube smart_auto: ' + cmd) : autoPickWhenBored(); }
 
     if (/(song|gaana|gana|singer|nasheed|naat|گانا)/i.test(l) && !/(game|cloudstream|whatsapp)/i.test(l)) {
       log('> ' + cmd, 'user');

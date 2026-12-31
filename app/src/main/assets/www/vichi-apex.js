@@ -101,6 +101,14 @@
       pendingBday = null; N.addCalendarEvent(title, cmd, Date.now() + 86400000); return;
     }
 
+    if (/^(?:vichi\s*ruko|agent\s*(?:band|stop|roko)|stop\s*agent|ruko)$/i.test(l)) { log('> ' + cmd, 'user'); N.stopAgent && N.stopAgent(); window.stopAllSpeech && window.stopAllSpeech(); return say('[calm] جی، تمام ایجنٹس اور آواز روک دی ہے۔', 'calm'); }
+    if (/(clipboard|copy\s*(?:kya|kiya)\s*hai).*(padho|parho|dekho|batao|analyze|translate)/i.test(l)) {
+      log('> ' + cmd, 'user'); const cb = N.getClipboardText ? N.getClipboardText() : '';
+      if (!cb) { log('Clipboard khali hai.', 'warn'); return say('[calm] کلپ بورڈ خالی ہے۔', 'calm'); }
+      log('Clipboard: ' + cb.slice(0, 300), 'vichi');
+      if (/(analyze|translate|explain)/i.test(l) && window.VichiAI) { const ans = await VichiAI.askText('Explain or translate this copied text concisely in Roman Urdu:\n' + cb.slice(0, 2000)); if (ans) { log(ans, 'vichi'); return say('[warm] کلپ بورڈ کا خلاصہ اسکرین پر ہے۔', 'warm'); } }
+      return say('[warm] کلپ بورڈ کا متن اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
     if (/(galtiyan|mistakes?|evolution\s*log|error\s*log)\s*(dikhao|batao|show|padho|parho)?/i.test(l)) {
       log('> ' + cmd, 'user');
       const ev = N.getEvolutionLog ? N.getEvolutionLog() : 'Log available nahi.';

@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity() {
             VichiWakeService.pauseForMic()
             nvGen++
             val gen = nvGen
-            val d = if (VichiWakeService.isRunning) 650L else 0L
+            val d = if (VichiWakeService.isRunning) 950L else 0L
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (gen == nvGen) beginNativeVoice(lang) }, d)
         }
     }
@@ -212,19 +212,23 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onResults(results: Bundle?) {
                 VichiWakeService.resumeAfterMic()
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: partialText
+                val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = AppFinder.pickBestSpeechCandidate(this@MainActivity, list, partialText)
                 evalJs("window.__onNativeVoiceResult && window.__onNativeVoiceResult(" + JSONObject.quote(text) + ");")
             }
             override fun onEvent(t: Int, p: Bundle?) {}
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, VichiWakeService.resolveLang(this@MainActivity, lang, false))
+            val sl = VichiWakeService.resolveLang(this@MainActivity, lang, false)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, sl)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, sl)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this@MainActivity.packageName)
         }
         speechRecognizer?.startListening(i)

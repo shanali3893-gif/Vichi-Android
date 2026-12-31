@@ -8,6 +8,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 object VichiAiClient {
+    @Volatile var lastError: String = ""
     private val cooldown = ConcurrentHashMap<String, Long>()
     private val GEMINI_POOL = listOf(
         "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
@@ -26,6 +27,7 @@ object VichiAiClient {
     )
 
     fun callAi(prompt: String, gKey: String, gModel: String, cKey: String, cModel: String, jsonMode: Boolean = true, useSearch: Boolean = false): String? {
+        lastError = if (gKey.isBlank() && cKey.isBlank()) "Gemini/Claude key missing" else ""
         val now = System.currentTimeMillis()
         if (gKey.isNotBlank()) {
             val all = (listOf(gModel) + GEMINI_POOL).filter { it.isNotBlank() }.distinct()
@@ -48,9 +50,10 @@ object VichiAiClient {
                     if (h2 in 200..299) { val t2 = try { JSONObject(r2).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text") } catch (_: Exception) { null }; if (!t2.isNullOrBlank()) return t2 }
                 }
                 when (code) {
-                    429, 503 -> cooldown[model] = System.currentTimeMillis() + 60_000L
-                    404 -> cooldown[model] = System.currentTimeMillis() + 3_600_000L
-                    401, 403 -> break
+                    429, 503 -> { lastError = "HTTP $code on $model"; cooldown[model] = System.currentTimeMillis() + 60_000L }
+                    404 -> { lastError = "404 on $model"; cooldown[model] = System.currentTimeMillis() + 3_600_000L }
+                    401, 403 -> { lastError = "Invalid API Key ($code)"; break }
+                    else -> if (code != 200) lastError = "HTTP $code / net on $model"
                 }
             }
         }
@@ -66,6 +69,35 @@ object VichiAiClient {
             }
         }
         return null
+    }
+
+    fun callAiWithImage(prompt: String, imgB64: String, cfg: JSONObject): String? {
+        val gKey = cfg.optString("geminiKey")
+        if (imgB64.isBlank() || gKey.isBlank()) return callAi(prompt, cfg, true)
+        val gModel = cfg.optString("geminiModel", "gemini-3.5-flash-lite")
+        val now = System.currentTimeMillis()
+        val all = (listOf(gModel) + GEMINI_POOL).filter { it.isNotBlank() }.distinct()
+        val ready = all.filter { (cooldown[it] ?: 0L) <= now }.ifEmpty { all.take(2) }.take(4)
+        val parts = JSONArray()
+            .put(JSONObject().put("text", prompt))
+            .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", imgB64)))
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json")).toString()
+        for (model in ready) {
+            val (http, res) = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$gKey", mapOf("Content-Type" to "application/json"), body)
+            val jo = try { JSONObject(res) } catch (_: Exception) { null }
+            val apiErr = jo?.optJSONObject("error")?.optInt("code", 0) ?: 0
+            val code = if (http in 200..299 && apiErr == 0) 200 else if (apiErr != 0) apiErr else http
+            if (code == 200) {
+                val t = jo?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                if (!t.isNullOrBlank()) return t
+            }
+            if (code == 429 || code == 503) { lastError = "Vision HTTP $code on $model"; cooldown[model] = System.currentTimeMillis() + 60_000L }
+            else if (code == 404) { lastError = "Vision 404 on $model"; cooldown[model] = System.currentTimeMillis() + 3_600_000L }
+            else if (code == 401 || code == 403) { lastError = "Vision invalid key ($code)"; break }
+            else if (code != 200) lastError = "Vision HTTP $code on $model"
+        }
+        return callAi(prompt, cfg, true)
     }
 
     private fun post(urlStr: String, hdrs: Map<String, String>, body: String): Pair<Int, String> {

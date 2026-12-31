@@ -1090,6 +1090,15 @@ Return ONLY valid JSON:
           }
           return;
         }
+        if (!window.__vichiSemTried && window.VichiAI && navigator.onLine && /\b(gallery|photo|pic|tasveer|video|app|khol|open|chalao|lagao|bhej|msg|message|remind|yaad|alarm|download|scan|lock|unlock|stream|youtube|whatsapp|insta|simosa|zong|gmail|clip|copy|speed)\b/i.test(cmd)) {
+          try {
+            const sr = await VichiAI.askText(`Classify user request: "${cmd}". If it clearly intends a phone/app/gallery/reminder/media action rather than chat, rewrite as a clean short command (e.g. "Gallery se green jacket pic dhoondo", "Simosa kholo", "WhatsApp par Ali ko salam message bhejo"). Otherwise return "CHAT". Return ONLY JSON: {"type":"ACTION|CHAT","cmd":"..."}`, { jsonMode: true, maxTries: 2, timeoutMs: 4500 });
+            const sj = JSON.parse(String(sr || '').replace(/```json|```/g, '').trim());
+            if (sj.type === 'ACTION' && sj.cmd && sj.cmd.toLowerCase() !== cmd.toLowerCase()) {
+              window.__vichiSemTried = true; try { return await window.runCommand(sj.cmd); } finally { window.__vichiSemTried = false; }
+            }
+          } catch {}
+        }
         const aiRes = await askBrain(cmd);
         if (aiRes.suggested_protocol && PROTOCOLS[aiRes.suggested_protocol]) setProtocol(aiRes.suggested_protocol, true);
         logTerminal(stripProsodyTags(aiRes.display));

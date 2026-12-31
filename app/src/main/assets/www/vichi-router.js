@@ -7,7 +7,7 @@
   var NOISE_G = /\b(kro|kr|karo|kar|kardo|do|de|ko|ka|ki|ke|mera|meri|mere|app|please|plz|zara|jaldi|bhai|vichi|hey|hy|hi|yaar|na)\b|کرو|کو|کا|کی|کے|میرا|میری/gi;
 
   function say(msg) {
-    try { (window.logTerminal || window.log || console.log)('[V.I.C.H.I] ' + msg); } catch (e) {}
+    try { (window.logTerminal || window.log || console.log)(msg); } catch (e) {}
     try { if (window.speak) window.speak('[calm] ' + msg, 'calm'); } catch (e) {}
   }
   function clean(s) { return s.replace(VERBS_G, ' ').replace(NOISE_G, ' ').replace(/\s+/g, ' ').trim(); }
@@ -26,7 +26,7 @@
     var hits = [];
     try { hits = JSON.parse(N.findApps(target)); } catch (e) {}
     var top = hits && hits[0];
-    if (top && top.score >= (strong ? 45 : 80)) {
+    if (top && top.score >= (strong ? 62 : 82)) {
       var r = {};
       try { r = JSON.parse(N.openApp(top.pkg, top.label)); } catch (e) {}
       if (r && r.ok === false) say(top.label + ' nahi khul saki.');
@@ -40,10 +40,24 @@
     return false;
   }
 
+  function normCmd(raw) {
+    var s = String(raw || '').trim();
+    s = s.replace(/^(?:hey|hy|hi|ok|okay|suno|o)?\s*(?:vichi|vicky|viki|vichy|bichi|witchy|avicii|avichi|vici)\s+[,:]?\s*/i, '');
+    s = s.replace(/\b(cluad\s*stream|claude\s*stream|claud\s*stream|cloud\s*strim|cloud\s*steam|cloud\s*extreme|clod\s*stream|close\s*stream|class\s*team|club\s*stream)\b/gi, 'CloudStream');
+    s = s.replace(/\b(samosa|samoosa|semosa|simusa|samosaa|simossa)\b/gi, 'Simosa');
+    s = s.replace(/\b(dhundho|dhoondho|dhundhna|dhoondna|dhundo|dhund|dhoond)\b/gi, 'dhoondo');
+    s = s.replace(/\b(histry|histroy|histri)\b/gi, 'history');
+    s = s.replace(/\b(gellery|galery|gallary)\b/gi, 'gallery');
+    s = s.replace(/\b(whatsaap|watsapp|whatsup|wattsapp)\b/gi, 'WhatsApp');
+    s = s.replace(/\b(u\s*tube|utube|youtoob)\b/gi, 'YouTube');
+    return s.trim() || String(raw || '').trim();
+  }
+  window.__vichiNormCmd = normCmd;
   function wrap(prev) {
     var self = async function (raw) {
-      try { if (await tryOpen(raw)) return; } catch (e) {}
-      return prev ? prev.apply(this, arguments) : undefined;
+      var clean = normCmd(raw);
+      try { if (await tryOpen(clean)) return; } catch (e) {}
+      return prev ? prev.call(this, clean) : undefined;
     };
     self.__vr = true;
     return self;

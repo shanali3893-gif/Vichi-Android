@@ -58,6 +58,25 @@ Return ONLY JSON: {"query":"search query","action":"play|search|shorts|download"
             Regex("^(youtube|yt)\\s*(kholo|open|on)?$").matches(l) -> { bridge.speakFromBg("یوٹیوب کھول دیا ہے۔"); return }
             l.contains("skip ad") || l.contains("ad skip") -> { a11y.clickByText("Skip"); return }
             l.startsWith("__yt_pick:") -> { val idx = l.substringAfter(":").toIntOrNull() ?: 0; YouTubeScanner.playPickedResult(idx, a11y, bridge); return }
+            l.contains("smart_auto") || l.contains("achi si video") || l.contains("history") -> {
+                VichiAgentHelper.emitStep("YouTube", "smart", "Checking Home suggestions / History...")
+                a11y.clickAt(w * 0.12f, h * 0.96f); Thread.sleep(1300)
+                val homeItems = try {
+                    val ns = JSONObject(a11y.dumpScreenTree()).optJSONArray("nodes")
+                    (0 until (ns?.length() ?: 0)).mapNotNull { ns?.optJSONObject(it)?.optString("text")?.trim() }
+                        .filter { it.length >= 12 && !it.contains("sponsored", true) }.distinct()
+                } catch (_: Exception) { emptyList() }
+                homeItems.take(5).forEach { VichiAgentHelper.saveSeen(ctx, "youtube", it) }
+                if (l.contains("history") || l.contains("adhori") || l.contains("wahi se")) {
+                    a11y.clickAt(w * 0.87f, h * 0.96f); Thread.sleep(1200)
+                    a11y.clickByText("History") || a11y.clickByText("View all"); Thread.sleep(1300)
+                    tapFirstNonAdResult(a11y, w, h)
+                    bridge.speakFromBg("یوٹیوب ہسٹری سے پچھلی ویڈیو چلا رہا ہوں۔"); return
+                }
+                val pick = homeItems.firstOrNull()
+                if (pick != null && a11y.clickByText(pick)) { bridge.speakFromBg("آپ کے ہوم سجیشن سے ویڈیو چلا رہا ہوں۔"); return }
+                YouTubeScanner.checkSubscriptions(a11y, bridge, cfg); return
+            }
             l.contains("sync") || l.contains("suggestion") -> { YouTubeScanner.syncHomeSuggestions(a11y, bridge, cfg); return }
             l.contains("aage") || l.contains("forward") -> { a11y.clickAt(w * 0.80f, h * 0.16f); Thread.sleep(90); a11y.clickAt(w * 0.80f, h * 0.16f); return }
             l.contains("peeche") || l.contains("rewind") -> { a11y.clickAt(w * 0.20f, h * 0.16f); Thread.sleep(90); a11y.clickAt(w * 0.20f, h * 0.16f); return }

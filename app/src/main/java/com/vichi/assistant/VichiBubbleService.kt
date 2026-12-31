@@ -140,7 +140,8 @@ class VichiBubbleService : Service() {
                     }
                     override fun onResults(r: Bundle?) {
                         VichiWakeService.resumeAfterMic(); setBubbleState("", false)
-                        val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: partial
+                        val list = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val t = AppFinder.pickBestSpeechCandidate(this@VichiBubbleService, list, partial)
                         if (t.isNotBlank()) handleSpoken(t) else statusTv?.text = "Kuch suna nahi"
                     }
                     override fun onEvent(t: Int, p: Bundle?) {}
@@ -151,6 +152,7 @@ class VichiBubbleService : Service() {
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4000L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                 })
             } catch (_: Exception) { VichiWakeService.resumeAfterMic(); setBubbleState("", false) }
         }, 450L)

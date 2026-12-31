@@ -207,7 +207,7 @@
     const cmd = (raw || '').trim(), l = cmd.toLowerCase();
     const isMediaEdit = /\b(edit|filter|bw|black|warm|cyber|bright|blur|studio|trim|cut|mute|compress|720)\b/i.test(l);
     if (!isMediaEdit && (
-      /(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|selfie|گیلری|تصویر).*(dhoondo|dhundo|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|kahan|lao|chahiye|batao|jisme|jis\s*mein|wala|wali|frames?|ڈھونڈ|دکھا|کھول)/i.test(l) ||
+      /(google\s*photos|gallery|photos?|pics?|tasveer|tasveerein|videos?|selfie|گیلری|تصویر).*(dhoondo|dhundho|dhoondho|dhundo|dhund|dhoond|find|search|dikhao|dekho|show|kholo|open|nikalo|select|pick|chuno|kahan|lao|chahiye|batao|jisme|jis\s*mein|wala|wali|acch[aei]|ach[aei]|frames?|ڈھونڈ|دکھا|کھول)/i.test(l) ||
       /(dhoondo|dhundo|find|dikhao|nikalo|select|pick|lao|kahan|ڈھونڈ).*(pic|photo|tasveer|video|gallery|selfie|تصویر)/i.test(l)
     )) {
       log('> ' + cmd, 'user'); return findInGallery(cmd);

@@ -102,7 +102,7 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
     }
 
     private fun runLoop(goal: String, cfg: JSONObject) {
-        val hist = mutableListOf<String>(); var lastScreenHash = 0; var sameScreenCnt = 0
+        val hist = mutableListOf<String>(); var lastScreenHash = 0; var prevTexts = emptySet<String>(); var sameScreenCnt = 0
         VichiBubbleService.activeBubble?.setBubbleState("AI", true)
         bridge.logFromBg("Background Agent shuru: $goal", "warn")
         try {
@@ -129,18 +129,27 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                 var screen = a11y.dumpScreenTree()
                 val scrObj = try { JSONObject(screen) } catch (_: Exception) { JSONObject() }
                 val curPkg = scrObj.optString("package", "")
+                if (VichiAgentHelper.waitIfAppLocked(a11y, bridge)) { lastScreenHash = 0; continue }
                 if (curPkg == "com.android.systemui" || curPkg == "com.google.android.permissioncontroller") {
-                    MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, 'systemui', 'wait', 'Popup/Notification detected, waiting...');")
-                    Thread.sleep(1000)
-                    screen = a11y.dumpScreenTree()
-                    if (screen.contains("com.android.systemui")) a11y.runGlobal("back")
+                    MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, 'systemui', 'swipe', 'Dismissing notification popup...');")
+                    a11y.dismissHeadsUp(); Thread.sleep(800)
                     continue
                 }
                 if (Regex("(?i)(happy birthday|janamdin|salgirah)").containsMatchIn(screen)) {
                     MainActivity.activeInstance?.evalJs("window.__onProactiveEvent && window.__onProactiveEvent('birthday', 'Story/Status Birthday');")
                 }
+                val curTexts = mutableSetOf<String>()
+                val nodesArr = scrObj.optJSONArray("nodes")
+                if (nodesArr != null) for (ni in 0 until nodesArr.length()) {
+                    val no = nodesArr.optJSONObject(ni) ?: continue
+                    val tx = (no.optString("text") + "|" + no.optString("desc")).trim()
+                    if (tx.length > 2) curTexts.add(tx)
+                }
                 val hCode = screen.hashCode()
-                if (hCode == lastScreenHash) {
+                val unionSz = (prevTexts union curTexts).size.coerceAtLeast(1)
+                val jaccard = (prevTexts intersect curTexts).size.toFloat() / unionSz
+                val stalled = (hCode == lastScreenHash) || (prevTexts.isNotEmpty() && jaccard >= 0.88f && lastScreenHash != 0)
+                if (stalled) {
                     sameScreenCnt++
                     if (sameScreenCnt == 2) hist.add("RECOVERY: Screen unchanged! Scroll, press back if wrong tab/chat, or tap exact cx/cy.")
                     if (sameScreenCnt >= 4) {
@@ -150,27 +159,49 @@ class AccessibilityAgentRunner(private val ctx: Context, private val bridge: Vic
                         break
                     }
                 } else { lastScreenHash = hCode; sameScreenCnt = 0 }
+                prevTexts = curTexts
 
                 if (step == 1 && SelfResearchEngine.findRelevant(ctx, goal).isBlank() && cfg.optString("geminiKey").isNotBlank()) {
                     SelfResearchEngine.researchBackground(goal.take(50), cfg, ctx, bridge, false)
                 }
-                val prompt = """You are an Android UI Automation Agent. Goal: "$goal". Step: $step/14.
+                val prompt = """You are an Autonomous Android UI Automation Agent with Self-Thinking and Self-Learning capabilities. Goal: "$goal". Step: $step/14.
 Previous actions: ${hist.takeLast(5).joinToString(" -> ")}
 Screen JSON: $screen
 Learned Knowledge: ${SelfResearchEngine.findRelevant(ctx, goal)}
-${if (pastMistakes.isNotBlank()) "PAST MISTAKES TO AVOID:\n$pastMistakes" else ""}
+Remembered Screen Content: YT=[${VichiAgentHelper.getSeen(ctx, "youtube")}] CS=[${VichiAgentHelper.getSeen(ctx, "cloudstream")}]
+${VichiAgentHelper.getLearnedAction(ctx, curPkg, "click")?.let { "LEARNED BUTTON ($curPkg): target=${it.first}\n" } ?: ""}${VichiMacroEngine.getHint(ctx, goal).let { if (it.isNotBlank()) "VERIFIED WINNING PATH HINT: $it\n" else "" }}${if (pastMistakes.isNotBlank()) "PAST MISTAKES TO AVOID:\n$pastMistakes" else ""}
 ${AppPlaybooks.guideFor(screen)}
 Rules:
 1) If goal needs opening an app and current package is NOT that app, return action="open_app" with target="app name".
 2) On WhatsApp: if inside another chat/tab, go back or tap Chats, then tap Search -> type contact -> tap contact row -> type message -> ALWAYS return action="confirm_send" targeting "Send".
 3) HONESTY: ONLY return action="done" when the goal is VISIBLY completed on current Screen JSON. If stuck or impossible, return action="fail" with honest reason in reply_ur.
 4) NEVER tap Send/Pay/Delete/Confirm Order directly; use action="confirm_send".
-Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
+Thinking Framework:
+1. Examine the Goal and Screen JSON.
+2. If notifications or popups are present, dismiss them first.
+3. If an app lock screen appears, wait.
+4. Choose the most direct, efficient action to reach the goal.
+Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
 
-                val raw = callAiRaw(prompt, cfg, true) ?: break
+                val needVision = sameScreenCnt >= 2 || (hist.lastOrNull()?.startsWith("FAILED_") == true)
+                val shot = if (needVision) a11y.captureScreenBase64() else ""
+                val raw = (if (shot.isNotBlank()) {
+                    val dm = a11y.resources.displayMetrics
+                    bridge.logFromBg("[Vision Fallback] Screen visually dekh raha hoon...", "warn")
+                    MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, ${JSONObject.quote(curPkg)}, 'vision', 'Inspecting screenshot');")
+                    VichiAiClient.callAiWithImage(prompt + "\nVISUAL MODE: Use attached screenshot (${dm.widthPixels}x${dm.heightPixels}px) to locate unlabeled buttons and return exact click_xy.", shot, cfg)
+                } else callAiRaw(prompt, cfg, true)) ?: run {
+                    val errM = VichiAiClient.lastError.ifBlank { "AI response null" }
+                    bridge.logFromBg("Agent AI Error: $errM", "err")
+                    SelfResearchEngine.recordMistake(ctx, goal, "AI failed: $errM")
+                    bridge.speakFromBg("اے آئی سے رابطہ نہیں ہو سکا، اسکرین پر وجہ دیکھیں۔")
+                    break
+                }
                 val clean = raw.replace(Regex("```json|```"), "").trim()
                 val js = clean.indexOf('{'); val je = clean.lastIndexOf('}')
                 val plan = try { JSONObject(if (js >= 0 && je > js) clean.substring(js, je + 1) else clean) } catch (_: Exception) { hist.add("BAD_JSON"); continue }
+                val think = plan.optString("think", "")
+                if (think.isNotBlank()) bridge.logFromBg("[Thinking] $think", "warn")
                 val act = plan.optString("action", "fail")
                 val target = plan.optString("target", "")
                 val txt = plan.optString("text", "")
@@ -183,14 +214,30 @@ Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll
 
                 when (act) {
                     "open_app" -> { hist.add("open($target)"); bridge.openApp(target, target); Thread.sleep(2200) }
-                    "click_text" -> { val ok = a11y.clickByText(target); hist.add(if (ok) "click($target)" else "FAILED_CLICK($target)"); Thread.sleep(1500) }
-                    "click_xy" -> { a11y.clickAt(x, y); hist.add("xy($x,$y)"); Thread.sleep(1500) }
+                    "click_text" -> {
+                        if (Regex("\\b(pay now|send money|transfer|confirm order|uninstall|delete account|factory reset)\\b", RegexOption.IGNORE_CASE).containsMatchIn(target) || (Regex("jazzcash|easypaisa|sadapay|nayapay|meezan|hbl", RegexOption.IGNORE_CASE).containsMatchIn(curPkg) && Regex("pay|send|confirm|transfer", RegexOption.IGNORE_CASE).containsMatchIn(target))) {
+                            completedCleanly = true; awaitConfirmAndClick("مالی یا اہم بٹن '$target' دبانے کی اجازت دیں؟", target); break
+                        }
+                        val ok = a11y.clickByText(target)
+                        if (ok) {
+                            hist.add("click($target)")
+                            VichiAgentHelper.learnAction(ctx, curPkg, "click", target, 0f, 0f)
+                        } else hist.add("FAILED_CLICK($target)")
+                        Thread.sleep(1500)
+                    }
+                    "click_xy" -> {
+                        a11y.clickAt(x, y)
+                        hist.add("xy($x,$y)")
+                        if (curPkg.isNotBlank()) VichiAgentHelper.learnAction(ctx, curPkg, "tap", "", x, y)
+                        Thread.sleep(1500)
+                    }
                     "type_text" -> { val ok = a11y.typeText(txt, target); hist.add(if (ok) "type($target)" else "FAILED_TYPE($target)"); Thread.sleep(1100) }
                     "scroll" -> { hist.add("scroll($target)"); a11y.scroll(target.ifBlank { "down" }); Thread.sleep(1300) }
                     "back", "home" -> { hist.add(act); a11y.runGlobal(act); Thread.sleep(1200) }
                     "wait" -> { hist.add("wait"); Thread.sleep(1500) }
                     "confirm_send" -> {
                         completedCleanly = true
+                        VichiMacroEngine.recordSuccess(ctx, goal, hist)
                         val q = reply.ifBlank { "میسج لکھ دیا ہے۔ کیا میں سینڈ کر دوں؟ ببل پر ہاں یا نا دبائیں۔" }
                         bridge.speakFromBg(q)
                         confirmLatch = CountDownLatch(1); confirmAnswer = false
@@ -209,6 +256,7 @@ Return ONLY valid JSON: {"action":"open_app|click_text|click_xy|type_text|scroll
                     }
                     "done" -> {
                         completedCleanly = true
+                        VichiMacroEngine.recordSuccess(ctx, goal, hist)
                         bridge.speakFromBg(reply.ifBlank { "کام مکمل ہو گیا۔" })
                         break
                     }

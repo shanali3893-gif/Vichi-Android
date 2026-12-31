@@ -63,8 +63,11 @@ Return ONLY JSON: {"title":"English title","category":"Movies|TV Series|Anime|As
             l.startsWith("__cs_pick:") -> { CloudStreamScanner.playPicked(l.substringAfter(":").toIntOrNull() ?: 0, a11y, bridge); return }
             Regex("^(cloud\\s*stream|cloudstream)\\s*(kholo|open|on)?$").matches(l) -> { bridge.speakFromBg("کلاؤڈ اسٹریم کھول دیا ہے۔"); return }
             l.contains("sync") || l.contains("trending") -> { CloudStreamScanner.syncHomeFeed(a11y, bridge, cfg); return }
-            l.contains("resume") || l.contains("continue") -> {
-                a11y.clickAt(w * 0.10f, h * 0.96f); Thread.sleep(900); a11y.clickAt(w * 0.18f, h * 0.45f)
+            l.contains("resume") || l.contains("continue") || l.contains("history") || l.contains("wahi se") || l.contains("adhori") -> {
+                val hint = goal.replace(Regex("(?i)(cloud\s*stream|cloudstream|history|wahi\s*se|adhori|resume|continue|episode|open|karke|krke|dekhao|dikhao|play|muje|mujhe|mein|me|se|hoga|khud|hi|lag|jaye|ga)"), " ").replace(Regex("\s+"), " ").trim()
+                a11y.clickAt(w * 0.10f, h * 0.96f); Thread.sleep(1100)
+                if (hint.length >= 3 && a11y.clickByText(hint)) { VichiAgentHelper.saveSeen(ctx, "cloudstream", hint) }
+                else { a11y.clickAt(w * 0.50f, h * 0.96f); Thread.sleep(1000); a11y.clickByText("Watching"); Thread.sleep(900); if (!(hint.length >= 3 && a11y.clickByText(hint))) a11y.clickAt(w * 0.22f, h * 0.34f) }
                 Thread.sleep(1500); a11y.clickByText("Resume") || a11y.clickByText("remaining") || a11y.clickByText("Play")
                 bridge.speakFromBg("پچھلی ویڈیو دوبارہ چلا رہا ہوں۔"); return
             }

@@ -210,7 +210,7 @@
     if (keM && keM[1].trim().length >= 4) s = keM[1].trim();
     s = s.replace(/\b(\d+\s*(?:min|minute|hr|hour|ghante)\s*(?:baad|bad)?|\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|bhaje)?|kal|aaj|tomorrow|subah|subha|sham|shaam|raat|is\s*time\s*(?:pe|par)?)\b/gi, ' ');
     s = s.replace(/\b(mujhe|muje|mujhko|ye|yeh|reminder|remind|yaad\s*dilao|yaad\s*dila\s*do|yaad\s*rakhna|set\s*karo|set\s*kro|lagao|krwao|karwao|kar\s*do|kardo|karo|kro|please|plz|bhai|ke|ki)\b/gi, ' ');
-    s = s.replace(/^(maine|main\s*ne|humne|apne)\s+/i, '').replace(/\s+(ka|ki|ke)$/i, '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(maine|main\s*ne|humne|apne)\s+/i, '').replace(/\s+/g, ' ').replace(/[.,!?۔]+$/g, '').trim().replace(/\s+(ka|ki|ke)$/i, '').trim();
     if (!s || s.length < 3) return String(cmd || '').trim();
     return s.charAt(0).toUpperCase() + s.slice(1);
   }

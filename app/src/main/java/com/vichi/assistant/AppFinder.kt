@@ -38,6 +38,9 @@ object AppFinder {
         a("files", "file manager", "فائلز")
         a("photos", "gallery", "تصاویر")
         a("music", "گانے", "میوزک")
+        a("simosa", "samosa", "simusa", "semosa", "samosaa", "simossa", "سموسا")
+        a("my zong", "zong", "myzong", "زونگ")
+        a("cloudstream", "cloud stream", "cluad stream", "claude stream", "claudstream", "class team", "club stream", "cloud steam", "cloudstrim")
         m
     }
 
@@ -90,7 +93,7 @@ object AppFinder {
                 val s = score(c, label, pkg) - (if (idx == 0) 0 else 5)
                 if (s > best) best = s
             }
-            if (best >= 40) out.add(Hit(label, pkg, best))
+            if (best >= 58) out.add(Hit(label, pkg, best))
         }
         return out.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.label.length }).take(limit)
     }
@@ -123,6 +126,23 @@ object AppFinder {
             if (isGame) arr.put(JSONObject().put("label", label).put("pkg", pkg))
         }
         return arr.toString()
+    }
+
+    fun pickBestSpeechCandidate(ctx: Context, candidates: List<String>?, fallback: String): String {
+        if (candidates.isNullOrEmpty()) return fallback
+        if (candidates.size == 1) return candidates[0]
+        val vocab = setOf("cloudstream", "cloud stream", "simosa", "samosa", "whatsapp", "youtube", "gallery", "tasveer", "photo", "video", "reminder", "zong", "instagram", "history", "dhoondo", "dhundho", "holodesk", "holo desk", "applock", "app lock")
+        var best = candidates[0]
+        var bestScore = -1
+        candidates.forEachIndexed { idx, raw ->
+            val l = raw.lowercase()
+            var sc = (candidates.size - idx) * 2
+            for (v in vocab) if (l.contains(v)) sc += 25
+            val hits = search(ctx, raw, 1)
+            if (hits.isNotEmpty()) sc += hits[0].score / 3
+            if (sc > bestScore) { bestScore = sc; best = raw }
+        }
+        return best
     }
 
     fun toJson(hits: List<Hit>): String {

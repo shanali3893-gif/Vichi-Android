@@ -247,7 +247,7 @@ class VichiBridge(private val activity: MainActivity) {
         o.put("WRITE_SETTINGS", android.provider.Settings.System.canWrite(a))
         o.put("OVERLAY", android.provider.Settings.canDrawOverlays(a))
         val en = android.provider.Settings.Secure.getString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        o.put("ACCESSIBILITY", en.split(':').any { it.startsWith(a.packageName, true) && it.contains("VichiAccessibilityService", true) })
+        o.put("ACCESSIBILITY", VichiAccessibilityService.instance != null && en.split(':').any { it.startsWith(a.packageName, true) && it.contains("VichiAccessibilityService", true) })
         o.put("ALL_FILES", if (sdk >= 30) android.os.Environment.isExternalStorageManager() else true)
         o.put("NOTIF_LISTENER", VichiNotifBrainService.isEnabled(a))
         o.put("SMS_STEPS", vP("READ_SMS") && (if (sdk >= 29) vP("ACTIVITY_RECOGNITION") else true))
@@ -409,6 +409,7 @@ class VichiBridge(private val activity: MainActivity) {
     @JavascriptInterface fun addCalendarEvent(t: String, d: String, ms: Long) = DeviceQuickController.addCalendarEvent(activity, t, d, ms, this)
     @JavascriptInterface fun getLearnedSummary(): String = SelfResearchEngine.getSummary(activity)
     @JavascriptInterface fun getEvolutionLog(): String = SelfResearchEngine.getEvolutionLog(activity)
+    @JavascriptInterface fun getClipboardText(): String = try { val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }
     @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)
     @JavascriptInterface fun sendPatchToTermux(code: String) = SelfResearchEngine.sendPatchToTermux(code, activity, this)

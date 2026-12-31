@@ -109,7 +109,7 @@
 
     if (/(cloud\s*stream|cloudstream|next\s*episode|agla\s*episode|skip\s*intro)/i.test(l)) {
       log('> ' + cmd, 'user');
-      const isNav = /(download|watching|plan to watch|completed|favorites|library|extension|repo|subtitle|next\s*episode|agla\s*episode|search|resume|continue|sync|trending|skip\s*intro|aage|peeche|speed|bookmark|dikhao|show|list)/i.test(l);
+      const isNav = /(history|wahi\s*se|adhori|last\s*episode|download|watching|plan to watch|completed|favorites|library|extension|repo|subtitle|next\s*episode|agla\s*episode|search|resume|continue|sync|trending|skip\s*intro|aage|peeche|speed|bookmark|dikhao|show|list)/i.test(l);
       const hasDet = /(season|episode|ep\b|movie|film|jisme|jis\s*mein|scene|yaad|wala|wali|grimoire|fight|ending|part)/i.test(l);
       if (!isNav && !hasDet && /(play|lagao|chalao|dekhna|watch)/i.test(l) && !/^(cloud\s*stream|cloudstream)\s*(kholo|open|on)?$/i.test(l)) {
         const clean = cmd.replace(/\b(cloud\s*stream|cloudstream|par|pe|mein|me|play|lagao|chalao|dekhna|hai|karo|kro)\b/gi, ' ').replace(/\s+/g, ' ').trim();

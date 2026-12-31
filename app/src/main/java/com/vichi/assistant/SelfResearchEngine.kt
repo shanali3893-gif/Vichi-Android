@@ -20,7 +20,10 @@ object SelfResearchEngine {
         if (goal.isBlank()) return
         val key = goal.lowercase().replace(Regex("[^a-z0-9]+"), "_").take(50)
         val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
-        val entry = "[$ts] Goal: ${goal.take(90)} | Issue: ${reason.take(140)}${if (lesson.isNotBlank()) " | Fix: $lesson" else ""}"
+        val rxSec = Regex("(AIza[0-9A-Za-z_-]{15,}|sk-[0-9A-Za-z_-]{12,}|\\b\\d{4,8}\\b(?=.*(?:otp|pin|code)))", RegexOption.IGNORE_CASE)
+        val safeG = goal.replace(rxSec, "[REDACTED]").take(90)
+        val safeR = reason.replace(rxSec, "[REDACTED]").take(140)
+        val entry = "[$ts] Goal: $safeG | Issue: $safeR${if (lesson.isNotBlank()) " | Fix: $lesson" else ""}"
         mistakePrefs(ctx).edit().putString(key, entry).apply()
         try {
             val f = java.io.File(ctx.filesDir, "vichi_evolution_log.md")

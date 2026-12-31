@@ -22,25 +22,79 @@ class VichiAccessibilityService : AccessibilityService() {
         var instance: VichiAccessibilityService? = null
     }
 
+    private var scrOffReg = false
     private val scrOff = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { AppLockStore.clearSession() } }
     override fun onServiceConnected() {
         super.onServiceConnected(); instance = this
-        try { registerReceiver(scrOff, IntentFilter(Intent.ACTION_SCREEN_OFF)) } catch (_: Exception) {}
+        try {
+            androidx.core.content.ContextCompat.registerReceiver(this, scrOff, IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            scrOffReg = true
+        } catch (_: Exception) {}
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val pkg = event.packageName?.toString() ?: return
-            AppLockStore.onWindowChanged(this, pkg)
-        }
+        try {
+            if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                val pkg = event.packageName?.toString() ?: return
+                AppLockStore.onWindowChanged(this, pkg)
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun dismissHeadsUp(): Boolean {
+        return try {
+            val dm = resources.displayMetrics
+            val cx = dm.widthPixels / 2f
+            val startY = dm.heightPixels * 0.18f
+            val endY = 8f
+            val p = Path().apply { moveTo(cx, startY); lineTo(cx, endY) }
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+        } catch (_: Exception) { false }
     }
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        try { unregisterReceiver(scrOff) } catch (_: Exception) {}
+        if (scrOffReg) { try { unregisterReceiver(scrOff) } catch (_: Exception) {}; scrOffReg = false }
         instance = null
         super.onDestroy()
+    }
+
+    @Volatile private var lastShotMs = 0L
+
+    fun captureScreenBase64(): String {
+        if (Build.VERSION.SDK_INT < 30) return ""
+        val dt = System.currentTimeMillis() - lastShotMs
+        if (dt in 0..1199L) Thread.sleep(1200L - dt)
+        lastShotMs = System.currentTimeMillis()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var outB64 = ""
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(ss: ScreenshotResult) {
+                    try {
+                        val buf = ss.hardwareBuffer
+                        try {
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(buf, ss.colorSpace)
+                            val sw = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            hw?.recycle()
+                            if (sw != null) {
+                                val sc = if (sw.height > 960) 960f / sw.height else 1f
+                                val bmp = if (sc < 0.99f) android.graphics.Bitmap.createScaledBitmap(sw, (sw.width * sc).toInt().coerceAtLeast(1), 960, true).also { sw.recycle() } else sw
+                                val baos = java.io.ByteArrayOutputStream()
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 66, baos)
+                                bmp.recycle()
+                                outB64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
+                            }
+                        } finally { try { buf.close() } catch (_: Exception) {} }
+                    } catch (_: Exception) {}
+                    latch.countDown()
+                }
+                override fun onFailure(errorCode: Int) { latch.countDown() }
+            })
+            latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (_: Exception) {}
+        return outB64
     }
 
     fun dumpScreenTree(): String {
