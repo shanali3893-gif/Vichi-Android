@@ -192,7 +192,7 @@ Thinking Framework:
 2. If notifications or popups are present, dismiss them first.
 3. If an app lock screen appears, wait.
 4. Choose the most direct, efficient action to reach the goal.
-Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","x":0,"y":0,"reply_ur":"short Urdu status"}"""
+Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"open_app|click_text|click_xy|type_text|scroll|back|home|wait|confirm_send|done|fail","target":"text or dir","text":"text to type","nx":-1,"ny":-1,"x":0,"y":0,"reply_ur":"short Urdu status"}"""
 
                 if (++taskAiCalls > 16) { bridge.logFromBg("Task AI budget cap (16) hit.", "warn"); VichiMacroEngine.demote(ctx, goal); break }
                 val needVision = sameScreenCnt >= 2 || (hist.lastOrNull()?.startsWith("FAILED_") == true)
@@ -201,7 +201,7 @@ Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"o
                     val dm = a11y.resources.displayMetrics
                     bridge.logFromBg("[Vision Fallback] Screen visually dekh raha hoon...", "warn")
                     MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, ${JSONObject.quote(curPkg)}, 'vision', 'Inspecting screenshot');")
-                    VichiAiClient.callAiWithImage(prompt + "\nVISUAL MODE: Use attached screenshot (${dm.widthPixels}x${dm.heightPixels}px) to locate unlabeled buttons and return exact click_xy.", shot, cfg)
+                    VichiAiClient.callAiWithImage(prompt + "\nVISUAL MODE: Use attached screenshot to locate unlabeled buttons. Return normalized nx (0..1000 left-to-right) and ny (0..1000 top-to-bottom) for click_xy!", shot, cfg)
                 } else callAiRaw(prompt, cfg, true))
                 if (raw == null) {
                     val errM = VichiAiClient.lastError.ifBlank { "AI response null" }
@@ -218,8 +218,11 @@ Return ONLY valid JSON: {"think":"short 1-line reason in Roman Urdu","action":"o
                 val act = plan.optString("action", "fail")
                 val target = plan.optString("target", "")
                 val txt = plan.optString("text", "")
-                val x = plan.optDouble("x", 0.0).toFloat()
-                val y = plan.optDouble("y", 0.0).toFloat()
+                val dmScr = a11y.resources.displayMetrics
+                val nx = plan.optDouble("nx", -1.0).toFloat(); val ny = plan.optDouble("ny", -1.0).toFloat()
+                val useNorm = nx in 1f..1000f && ny in 1f..1000f
+                val x = if (useNorm) (nx / 1000f) * dmScr.widthPixels else plan.optDouble("x", 0.0).toFloat()
+                val y = if (useNorm) (ny / 1000f) * dmScr.heightPixels else plan.optDouble("y", 0.0).toFloat()
                 val reply = plan.optString("reply_ur", "")
                 VichiBubbleService.activeBubble?.setBubbleState("S$step", true)
                 MainActivity.activeInstance?.evalJs("window.__onAgentTelemetry && window.__onAgentTelemetry($step, 14, ${JSONObject.quote(curPkg)}, ${JSONObject.quote(act)}, ${JSONObject.quote(reply)});")

@@ -341,7 +341,7 @@
       const tMs = parseQuickReminderTime(cmd);
       const cleanTask = extractReminderTask(cmd);
       const cat = /birthday|سالگرہ/i.test(lower) ? 'Birthday' : (/game|event/i.test(lower) ? 'Game Event' : 'Reminder');
-      VichiNative.scheduleReminder('', cat, cleanTask, tMs, cat);
+      if (/\b(daily|roz|har\s*roz)\b/i.test(lower) && VichiNative.setDailyCustomReminder) { const dt = new Date(tMs); VichiNative.setDailyCustomReminder(cleanTask, dt.getHours(), dt.getMinutes()); } else VichiNative.scheduleReminder('', cat, cleanTask, tMs, cat);
       const when = new Date(tMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       log(`${cat} set for ${when}: "${cleanTask}"`, 'vichi');
       return say(`[warm] ٹھیک ہے، ${when} کے لیے ریمائنڈر سیٹ کر دیا ہے: ${cleanTask}`, 'warm');
@@ -385,7 +385,7 @@
       return runAiPhotoEdit(cmd);
     }
 
-    if (/(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\s*ke|krke|karke|aur)/i.test(lower) || /(msg|message)\s*(bhejo|send|karo|kro|likho)|type\s*k[ae]?ro|screen\s*par|tap\s*k[ae]?ro|reels?\s*scroll|scroll\s*k[ae]?ro/i.test(lower)) {
+    if (/(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|chrome).*(msg|message|chat|bhej|likh|send|status|updates?|dekhao|dikhao|check|scroll|reel|like|comment|follow|story|search|type|khol\s*ke|krke|karke|aur)/i.test(lower) || /(msg|message)\s*(bhejo|send|karo|kro|likho)|type\s*k[ae]?ro|screen\s*par|tap\s*k[ae]?ro|reels?\s*scroll|scroll\s*k[ae]?ro/i.test(lower)) {
       log(`> ${cmd}`, 'user');
       return runPhoneAgent(cmd);
     }

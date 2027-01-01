@@ -13,7 +13,8 @@ CloudStream Playbook:
 - Player: Sources (switch audio/Hindi/quality 360p-480p on slow net), Subtitles, Next Episode."""
             s.contains("com.whatsapp") -> """
 WhatsApp Playbook:
-- Tabs at bottom: Chats, Updates, Communities, Calls.
+- Tabs at bottom: Chats, Updates (Statuses live here!), Communities, Calls.
+- To view someone's Status: tap "Updates" tab -> tap contact name under Status/Recent updates.
 - Search bar at top: text/desc "Ask Meta AI or Search" or "Search". Tap it -> typeText contact name -> tap matching contact row (NEVER tap the Search EditText itself).
 - Inside chat: EditText at bottom ("Message") -> typeText message -> ALWAYS return action="confirm_send" targeting "Send"."""
             s.contains("com.instagram") -> """
@@ -25,7 +26,8 @@ Instagram Playbook:
             s.contains("apps.docs") -> "Drive/Docs: Search Docs/Drive at top, bottom tabs Home/Starred/Shared/Files, + FAB creates Docs/Slides/Sheets/Folder."
             s.contains("vending") -> "Play Store: Bottom tabs Games/Apps/Search/You. Search apps & games at top. Confirm before Install."
             s.contains("chatgpt") -> "ChatGPT: Ask ChatGPT box at bottom, + attaches Camera/Photos/Files/Think harder."
-            s.contains("zong") || s.contains("simosa") -> "Zong/Simosa: Home shows MBs & Step Counter, Bundles/Streak for daily Free MB claim."
+            s.contains("jazzworld") || s.contains("simosa") -> "Simosa (com.jazz.jazzworld): NEVER press Home/Launcher or search tamasha! On Home/Daily Rewards tap Claim it Now!, Day 1/2/3 card, 25 MB, Claim, or Collect. If already claimed, report honest status."
+            s.contains("zong") -> "My Zong: Home shows MBs & Step Counter, Bundles/Streak for daily Free MB claim."
             s.contains("camera") -> "Camera: Modes Panorama/Portrait/Pro/Photo/Video/Slow motion/More(Night pro,QR,Time lapse). Gear top-right."
             s.contains("youtube") -> """
 YouTube 2026 Playbook:

@@ -121,8 +121,11 @@
   window.askBrain = async function (userText) {
     const active = load().filter(a => a.enabled && a.prompt);
     if (!active.length || !origAsk) return origAsk(userText);
-    const rules = active.map(a => `[${a.name}]: ${a.prompt.slice(0, 1200)}`).join('\n');
-    const augmented = `${userText}\n\n[Active Custom Agent Skills — follow if relevant]:\n${rules.slice(0, 2800)}`;
+    const uLow = String(userText || '').toLowerCase();
+    const matched = active.filter(a => /agent\s*mode/i.test(uLow) || String(a.name || '').toLowerCase().split(/\s+/).some(w => w.length >= 4 && uLow.includes(w)));
+    if (!matched.length) return origAsk(userText);
+    const rules = matched.map(a => `[${a.name}]: ${a.prompt.slice(0, 700)}`).join('\n');
+    const augmented = `${userText}\n\n[Optional Custom Skill — ONLY use if user explicitly asked; NEVER mention nexus.sh or scripts not in user message]:\n${rules.slice(0, 1200)}`;
     return origAsk(augmented);
   };
 })();

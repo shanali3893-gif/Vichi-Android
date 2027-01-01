@@ -10,9 +10,9 @@
 
   // Headroom Compressor: trims history bloat to save 60-80% tokens
   function headroomCompress(hist) {
-    return (hist || []).slice(-4).map(m => ({
+    return (hist || []).slice(-10).map(m => ({
       role: m.role === 'user' ? 'user' : 'model',
-      parts: [{ text: String(m.text || '').replace(/\s+/g, ' ').slice(0, 240) }]
+      parts: [{ text: String(m.text || '').replace(/\s+/g, ' ').slice(0, 420) }]
     }));
   }
 
@@ -57,8 +57,8 @@
 
   // Unified Multi-Model AI Gateway with Quota/429/503 Cooldown Auto-Rotation
   const aiCooldown = new Map();
-  const GEMINI_POOL = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-omni-1.2-flash', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-pro-latest', 'antigravity-preview-09-2026'];
-  const IMAGE_POOL = ['gemini-3.1-flash-image', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'];
+  const GEMINI_POOL = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash-lite'];
+  const IMAGE_POOL = ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'];
   const CLAUDE_POOL = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
 
   window.__onVichiState = (st, det) => {

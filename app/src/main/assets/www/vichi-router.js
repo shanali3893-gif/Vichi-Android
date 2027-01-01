@@ -58,6 +58,17 @@
     var self = async function (raw) {
       var clean = normCmd(raw);
       var ck = clean.toLowerCase(), nowTs = Date.now();
+      if (/^(?:now|ab|retry|dobara(?:\s*karo)?|phir\s*se|ab\s*phir\s*se(?:\s*yehi\s*karo)?|wahi\s*karo)$/i.test(clean) && window.__vichiLastCmd) {
+        clean = window.__vichiLastCmd;
+        try { window.logTerminal && window.logTerminal('Retrying last: ' + clean, 'warn'); } catch (e) {}
+      } else if (/(whatsapp|instagram|simosa|zong|youtube|cloudstream|gallery|reminder|alarm|pdf|status|msg|message|claim|open|kholo)/i.test(clean)) {
+        window.__vichiLastCmd = clean;
+      }
+      if (/\b(?:msg|message)\b.*(?:bhej\w*|send|likh\w*|karo|kro)\s+([^"\u201C]+)$/i.test(clean) && !/["\u201C]/.test(clean)) {
+        var mm = clean.match(/\b(?:msg|message)\s+(?:bhej\w*|send\s*k\w*|likh\w*|k[ae]?ro)?\s*(?:ke|ki|:)?\s+(.+)$/i);
+        if (mm && mm[1] && mm[1].trim().length >= 2) clean = clean.slice(0, clean.lastIndexOf(mm[1])) + '"' + mm[1].trim() + '"';
+      }
+      ck = clean.toLowerCase();
       if (ck && !/^(?:vichi\s*)?(?:ruko|stop|agent\s*band)/.test(ck)) {
         if (ck === lastCmdKey && nowTs - lastCmdTs < 2500) return;
         lastCmdKey = ck; lastCmdTs = nowTs;

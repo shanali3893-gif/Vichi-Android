@@ -42,9 +42,33 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentIntent(pi)
             .build()
 
-        nm.notify(id.hashCode(), notif)
-        if (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG") {
+        if (cat != "STEP_NIGHT_SUMMARY") nm.notify(id.hashCode(), notif)
+        if (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG" || cat == "DAILY_CUSTOM") {
             ReminderEngine(context).scheduleReminder(id, title, msg, System.currentTimeMillis() + 86_400_000L, cat)
+        }
+        if (cat == "STEP_NIGHT_SUMMARY") {
+            ReminderEngine(context).scheduleReminder(id, title, msg, System.currentTimeMillis() + 86_400_000L, cat)
+            val pr = goAsync()
+            StepTrackerEngine.getSummary(context) { js ->
+                try {
+                    val o = try { org.json.JSONObject(js) } catch (_: Exception) { org.json.JSONObject() }
+                    val st = o.optInt("steps", 0); val km = o.optString("km", "0.00")
+                    val sn = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_menu_directions)
+                        .setContentTitle("Aaj Ki Walk / Running Summary").setContentText("Aaj aapne $st steps (~$km km) complete kiye! (100% Offline)").setAutoCancel(true).build()
+                    nm.notify(8822, sn)
+                } finally { pr.finish() }
+            }
+        }
+        if (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG") {
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            val br = VichiBridge.activeBridge
+            val goal = if (cat == "DAILY_ZONG") "My Zong daily free MB claim karo" else "Simosa app mein aaj ke free MB aur daily streak claim karo"
+            if (!km.isKeyguardLocked && VichiAccessibilityService.instance != null && br != null && !VichiGovernor.isBusyByOther("a11y_agent")) {
+                br.startAgent(goal, "")
+                val autoN = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle("V.I.C.H.I Auto-Task Started").setContentText("Reminder dekh kar khud chala raha hoon: $goal").setAutoCancel(true).build()
+                nm.notify(id.hashCode() + 1, autoN)
+            }
         }
     }
 }

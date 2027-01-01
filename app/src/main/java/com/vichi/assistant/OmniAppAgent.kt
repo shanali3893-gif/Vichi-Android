@@ -45,13 +45,13 @@ object OmniAppAgent {
 
         // 2. Simosa / My Zong Daily MB Claim & Streak
         if (l.contains("simosa") || (l.contains("zong") && Regex("(mb|claim|streak|step|bundle|balance)").containsMatchIn(l))) {
-            val appName = if (l.contains("simosa")) "simosa" else "my zong"
+            val isSim = l.contains("simosa"); val appPkg = if (isSim) "com.jazz.jazzworld" else "my zong"; val appName = if (isSim) "Simosa" else "My Zong"
             bridge.logFromBg("$appName Agent: MB claim/check shuru...", "warn")
-            if (!JSONObject(bridge.openApp(appName, appName)).optBoolean("ok", false)) { bridge.speakFromBg("$appName انسٹال نہیں ملا۔"); return true }
-            waitPkg(appName.replace(" ", ""), a11y, 5000L); if (!runner.active()) return true
+            if (!JSONObject(bridge.openApp(appPkg, appName)).optBoolean("ok", false)) { if (!JSONObject(bridge.openApp(appName.lowercase(), appName)).optBoolean("ok", false)) { bridge.speakFromBg("$appName انسٹال نہیں ملا۔"); return true } }
+            waitPkg(if (isSim) "jazzworld" else "zong", a11y, 5000L); if (!runner.active()) return true
             if (l.contains("step")) { a11y.clickByText("Step Counter"); return true }
             if (l.contains("streak") || l.contains("claim") || l.contains("mb")) {
-                val hit = a11y.clickByText("Free MBs") || a11y.clickByText("Streak") || a11y.clickByText("Claim") || a11y.clickByText("Get Rs")
+                val hit = a11y.clickByText("Claim it Now") || a11y.clickByText("Daily Reward") || a11y.clickByText("25 MB") || a11y.clickByText("Free MBs") || a11y.clickByText("Streak") || a11y.clickByText("Check-in") || a11y.clickByText("Claim") || a11y.clickByText("Get Rs")
                 Thread.sleep(1500)
                 val claimed = a11y.clickByText("Claim") || a11y.clickByText("Collect")
                 if (VichiNotifBrainService.lastOtp.isNotBlank() && VichiNotifBrainService.lastOtpSource.contains("simosa", true)) {

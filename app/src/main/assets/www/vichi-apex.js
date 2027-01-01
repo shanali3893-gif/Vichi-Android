@@ -31,6 +31,8 @@
       log(`Birthday Detected: ${data} — "Calendar mein add karo" bolein.`, 'warn');
     }
   };
+  window.__onStepSession = (r) => { const d = JSON.parse(r || '{}'); if (!d.ok) return log(d.message || 'Sensor unavailable', 'warn'); if (typeof d.km !== 'undefined') { const m = `OFFLINE ${String(d.mode || 'walk').toUpperCase()}: ${d.steps} steps | ${d.km} km | ${d.mins} min | ~${d.kcal} kcal`; log(m, 'vichi'); say(`[cheerful] آپ نے ${d.steps} قدم، یعنی ${d.km} کلومیٹر مکمل کیے۔`, 'cheerful'); } else log(`Offline ${d.mode} tracking ACTIVE (zero internet needed)!`, 'vichi'); };
+  window.__onStepSummary = (r) => { const d = JSON.parse(r || '{}'); log(`Today Offline: ${d.steps || 0} steps (~${d.km || '0.00'} km)` + (d.sessionActive ? ` | Active Session: ${d.sessionSteps} steps (~${d.sessionKm} km)` : ''), 'vichi'); say(`[warm] آج آپ نے ${d.steps || 0} قدم یعنی ${d.km || 0} کلومیٹر چلے ہیں۔`, 'warm'); };
   window.__onStepsResult = (steps) => {
     const msg = steps >= 0 ? `Aaj abhi tak ${steps} steps count hue hain.` : 'Is device mein hardware step sensor nahi mila (My Zong Step Counter check karein).';
     log(msg, 'vichi'); say(steps >= 0 ? `[warm] آج ابھی تک ${steps} اسٹیپس ہو چکے ہیں۔` : '[calm] ہارڈویئر اسٹیپ سینسر نہیں ملا۔', 'warm');
@@ -171,6 +173,11 @@
       log(q.length ? q.map((x, i) => `${i + 1}. [${x.priority}] ${x.title} — ${x.reason}`).join('\n') : 'Evolution queue khali hai.', 'vichi');
       return say(q.length ? `[warm] ایوولیوشن کیو میں ${q.length} آئٹمز محفوظ ہیں۔` : '[calm] ایوولیوشن کیو خالی ہے۔', 'warm');
     }
+    if (/^(?:run(?:ning)?|walk(?:ing)?)\s*(?:shuru|start|on)/i.test(l)) { log('> ' + cmd, 'user'); N.startStepSession && N.startStepSession(/run/i.test(l) ? 'run' : 'walk'); return say('[warm] آف لائن اسٹیپ اور کلومیٹر ٹریکنگ شروع کر دی ہے۔', 'warm'); }
+    if (/^(?:run(?:ning)?|walk(?:ing)?)\s*(?:khatam|stop|band|end)/i.test(l)) { log('> ' + cmd, 'user'); N.stopStepSession && N.stopStepSession(); return; }
+    if (/(?:kitne\s*km|km\s*chale|walk\s*summary|running\s*summary|step\s*summary)/i.test(l)) { log('> ' + cmd, 'user'); N.getStepSummary && N.getStepSummary(); return; }
+    if (/^(?:night(?:ly)?\s*step|step\s*alert)\s*(on|off)/i.test(l)) { log('> ' + cmd, 'user'); const on = /on/i.test(l); N.setNightStepAlert && N.setNightStepAlert(21, 0, on); return log('Nightly 9:00 PM Offline Step Summary: ' + (on ? 'ON' : 'OFF'), 'vichi'); }
+    if (/^(?:evals?|run\s*evals?|self\s*test)/i.test(l)) { log('> ' + cmd, 'user'); const er = JSON.parse(N.runTrajectoryEvals ? N.runTrajectoryEvals() : '{}'); log(`Trajectory Evals: ${er.passed}/${er.total}\n` + (er.results || []).map(x => `${x.passed ? 'PASS' : 'FAIL'} - ${x.name}: ${x.detail}`).join('\n'), 'vichi'); return say(`[warm] پانچ میں سے ${er.passed || 0} ایویل ٹیسٹ پاس ہو گئے ہیں۔`, 'warm'); }
     if (/(galtiyan|mistakes?|evolution\s*log|error\s*log)\s*(dikhao|batao|show|padho|parho)?/i.test(l)) {
       log('> ' + cmd, 'user');
       const ev = N.getEvolutionLog ? N.getEvolutionLog() : 'Log available nahi.';

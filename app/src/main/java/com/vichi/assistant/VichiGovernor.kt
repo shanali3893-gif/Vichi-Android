@@ -98,8 +98,24 @@ object VichiGovernor {
         }
     }
 
+    private val BANNED_OPINIONS = listOf("probably", "i think", "maybe worked", "looks done", "should be fine", "assumed")
+    @Volatile private var cascadeRejected = 0
+
+    fun isEvidenceClean(pkg: String, text: String): Boolean {
+        val ok = pkg.contains('.') && text.trim().length >= 3 && BANNED_OPINIONS.none { it in text.lowercase() }
+        if (!ok) cascadeRejected++
+        return ok
+    }
+
+    fun evaluateRuleHealth(conf: Double, verifyCnt: Int, failCnt: Int, ageDays: Long, ttlDays: Int): Pair<Double, String> {
+        val decayed = (conf - ageDays * 0.008).coerceIn(0.05, 1.0)
+        val failRatio = if (verifyCnt + failCnt == 0) 0.0 else failCnt.toDouble() / (verifyCnt + failCnt)
+        val st = when { ageDays >= ttlDays && verifyCnt < 3 -> "PRUNED"; decayed < 0.35 || failRatio >= 0.45 -> "DEMOTED"; else -> "ACTIVE" }
+        return decayed to st
+    }
+
     fun recordEvidence(ctx: Context, pkg: String, action: String, verifiedText: String, ok: Boolean) {
-        if (pkg.isBlank()) return
+        if (!isEvidenceClean(pkg, verifiedText)) return
         val p = ctx.getSharedPreferences("vichi_evidence_board", Context.MODE_PRIVATE)
         val rec = JSONObject().put("ts", System.currentTimeMillis()).put("pkg", pkg)
             .put("act", action).put("txt", verifiedText.take(60)).put("ok", ok).toString()
@@ -147,6 +163,7 @@ object VichiGovernor {
             .put("rpm_helper", "${cnt("AGENT_HELPER")}/10")
             .put("rpm_background", "${cnt("BACKGROUND")}/4")
             .put("deduped_count", dedupedCount)
+            .put("cascade_blocked", cascadeRejected)
             .put("evidence_count", evCnt)
             .toString()
     }

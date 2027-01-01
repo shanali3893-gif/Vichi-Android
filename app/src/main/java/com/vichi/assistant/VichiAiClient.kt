@@ -11,10 +11,15 @@ object VichiAiClient {
     @Volatile var lastError: String = ""
     private val cooldown = ConcurrentHashMap<String, Long>()
     private val GEMINI_POOL = listOf(
-        "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
-        "gemini-3.8-flash", "gemini-omni-1.2-flash", "gemini-4-hydrogen",
-        "gemini-helium", "gemini-pro-latest", "antigravity-preview-09-2026"
+        "gemini-3.5-flash-lite", "gemini-helium", "gemini-3.8-flash",
+        "gemini-4-hydrogen", "gemini-2.5-flash-lite"
     )
+    private fun isTransient(code: Int, body: String): Boolean {
+        if (code in listOf(429, 500, 503, 504, 0)) return true
+        if (code in listOf(400, 401, 403, 404)) return false
+        val l = body.lowercase()
+        return listOf("overloaded", "high demand", "resource exhausted", "quota", "rate limit", "deadline exceeded").any { it in l }
+    }
     private val CLAUDE_POOL = listOf("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5")
 
     fun callAi(prompt: String, cfg: JSONObject, jsonMode: Boolean): String? = callAi(
@@ -53,8 +58,9 @@ object VichiAiClient {
                 when (code) {
                     429, 503 -> { lastError = "HTTP $code on $model"; cooldown[model] = System.currentTimeMillis() + 60_000L }
                     404 -> { lastError = "404 on $model"; cooldown[model] = System.currentTimeMillis() + 3_600_000L }
+                    400 -> { lastError = "HTTP 400 on $model"; cooldown[model] = System.currentTimeMillis() + 600_000L }
                     401, 403 -> { lastError = "Invalid API Key ($code)"; break }
-                    else -> if (code != 200) lastError = "HTTP $code / net on $model"
+                    else -> if (code != 200) { lastError = "HTTP $code / net on $model"; if (isTransient(code, res)) cooldown[model] = System.currentTimeMillis() + 45_000L }
                 }
             }
         }

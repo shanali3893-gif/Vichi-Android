@@ -347,7 +347,7 @@ class VichiBridge(private val activity: MainActivity) {
             val code = VichiNotifBrainService.lastOtp
             if (code.isNotBlank()) { typeLastOtp(); speakFromBg("کوڈ $code پیسٹ کر دیا ہے۔"); return }
         }
-        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|reddit|twitter|threads|linkedin|snapchat|pinterest|chrome).*(msg|message|chat|bhej|likh|send|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
+        val isAgent = Regex("(whatsapp|instagram|insta|youtube|facebook|tiktok|telegram|reddit|twitter|threads|linkedin|snapchat|pinterest|chrome).*(msg|message|chat|bhej|likh|send|status|updates?|dekhao|dikhao|check|scroll|reel|like|comment|follow|story|search|type|khol\\s*ke|krke|karke|aur)", RegexOption.IGNORE_CASE).containsMatchIn(l) ||
                       Regex("(msg|message)\\s*(bhejo|send|karo|kro|likho)|youtube|\\byt\\b|skip\\s*ad|subscription|comment\\s*reply|bore|song|gaana|inbox|notification|simosa|zong|gmail|drive|docs|chatgpt|playstore|screenshot|location|bluetooth|hotspot|airplane|dnd|battery|developer|camera|alarm|calendar|user\\s*change|etransit|stopwatch|bedtime|next\\s*video|agli\\s*video|cloudstream|cloud\\s*stream|next\\s*episode|scroll|reels|tap\\s*karo|type\\s*karo", RegexOption.IGNORE_CASE).containsMatchIn(l)
         if (isAgent) { agentRunner.start(cmd, ""); return }
         activity.evalJs("window.runCommand && window.runCommand(${JSONObject.quote(cmd)});")
@@ -433,6 +433,19 @@ class VichiBridge(private val activity: MainActivity) {
         val title = if (cat == "DAILY_ZONG") "Daily Zong MB Claim" else "Daily Simosa MB & Streak"
         return reminders.scheduleReminder(id, title, "V.I.C.H.I routine: MB aur streak claim kar lein!", cal.timeInMillis, cat)
     }
+    @JavascriptInterface fun startStepSession(mode: String) { StepTrackerEngine.startSession(activity, mode) { r -> activity.evalJs("window.__onStepSession && window.__onStepSession(${JSONObject.quote(r)});") } }
+    @JavascriptInterface fun stopStepSession() { StepTrackerEngine.stopSession(activity) { r -> activity.evalJs("window.__onStepSession && window.__onStepSession(${JSONObject.quote(r)});") } }
+    @JavascriptInterface fun getStepSummary() { StepTrackerEngine.getSummary(activity) { r -> activity.evalJs("window.__onStepSummary && window.__onStepSummary(${JSONObject.quote(r)});") } }
+    @JavascriptInterface fun setNightStepAlert(hour: Int, minute: Int, on: Boolean): String {
+        if (!on) return reminders.deleteReminder("step_night_summary")
+        val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute); set(java.util.Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1) }
+        return reminders.scheduleReminder("step_night_summary", "Walk & Running Summary", "Offline step summary", cal.timeInMillis, "STEP_NIGHT_SUMMARY")
+    }
+    @JavascriptInterface fun setDailyCustomReminder(title: String, hour: Int, minute: Int): String {
+        val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23)); set(java.util.Calendar.MINUTE, minute.coerceIn(0, 59)); set(java.util.Calendar.SECOND, 0); if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1) }
+        return reminders.scheduleReminder("d_${System.currentTimeMillis()}", "Daily Reminder", title, cal.timeInMillis, "DAILY_CUSTOM")
+    }
+    @JavascriptInterface fun runTrajectoryEvals(): String = TrajectoryEvalEngine.runAllJson()
     @JavascriptInterface fun getClipboardText(): String = try { val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }
     @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)

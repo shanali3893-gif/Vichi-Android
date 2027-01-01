@@ -66,7 +66,8 @@ object DedicatedPhoneAgents {
             val left = msgSplit[0].trim(); val afterMsg = msgSplit[1].trim()
             val contact = left.split(Regex("(?i)\\s+(?:ki\\s+chat|ko|ka|par|pe|se)\\b"), 2)[0]
                 .replace(Regex("(?i)\\b(khol|kholo|open|use|usay|unko|krke|karke)\\b"), "").trim()
-            val msg = if (afterMsg.isNotBlank()) afterMsg else left.split(Regex("(?i)\\s+ko\\s+"), 2).getOrNull(1)?.trim() ?: ""
+            val msgRaw = if (afterMsg.isNotBlank()) afterMsg else left.split(Regex("(?i)\\s+ko\\s+"), 2).getOrNull(1)?.trim() ?: ""
+            val msg = msgRaw.trim('"', '\'', '\u201C', '\u201D', ' ')
             if (contact.isNotBlank() && msg.isNotBlank()) return contact to msg
         }
         return null
