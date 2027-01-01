@@ -106,14 +106,26 @@ object SpecialistRegistry96 {
 
     fun route(query: String, maxCards: Int = 2): Pair<List<SpecCard>, Int> {
         val q = query.lowercase().trim()
-        if (q.isBlank()) return emptyList<SpecCard>() to 0
-        val picked = all.map { c ->
-            val sc = c.keywords.split("|").sumOf { kw -> if (kw.isNotBlank() && q.contains(kw.trim())) (if (' ' in kw) 4 else 2) else 0 }
-            c to sc
-        }.filter { it.second > 0 }.sortedByDescending { it.second }.take(maxCards).map { it.first }
+        if (q.isBlank()) return Pair(emptyList(), 0)
+        val scored = ArrayList<Pair<SpecCard, Int>>()
+        for (c in all) {
+            var sc = 0
+            val kws = c.keywords.split('|')
+            for (rawKw in kws) {
+                val kw = rawKw.trim()
+                if (kw.isNotEmpty() && q.contains(kw)) {
+                    sc += if (kw.contains(' ')) 4 else 2
+                }
+            }
+            if (sc > 0) scored.add(Pair(c, sc))
+        }
+        val picked: List<SpecCard> = scored
+            .sortedByDescending { pair: Pair<SpecCard, Int> -> pair.second }
+            .take(maxCards)
+            .map { pair: Pair<SpecCard, Int> -> pair.first }
         val fullTok = 4650
         val lazyTok = if (picked.isEmpty()) 0 else picked.size * 115 + 60
         val saved = ((fullTok - lazyTok) * 100 / fullTok).coerceIn(0, 100)
-        return picked to saved
+        return Pair(picked, saved)
     }
 }
