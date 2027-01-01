@@ -446,6 +446,7 @@ class VichiBridge(private val activity: MainActivity) {
         return reminders.scheduleReminder("d_${System.currentTimeMillis()}", "Daily Reminder", title, cal.timeInMillis, "DAILY_CUSTOM")
     }
     @JavascriptInterface fun runTrajectoryEvals(): String = TrajectoryEvalEngine.runAllJson()
+    @JavascriptInterface fun openV8Hub() { activity.startActivity(Intent(activity, VichiHubActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     @JavascriptInterface fun getClipboardText(): String = try { val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }
     @JavascriptInterface fun researchBackground(topic: String, cfgJson: String) = SelfResearchEngine.researchBackground(topic, try { JSONObject(cfgJson) } catch (_: Exception) { JSONObject() }, activity, this)

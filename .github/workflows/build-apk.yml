@@ -1,4 +1,4 @@
-name: Build VICHI v7 APK
+name: Build VICHI v8 APK
 on:
   push:
     branches: [ main, master ]
@@ -19,9 +19,9 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
       - name: Upload VICHI APK
         uses: actions/upload-artifact@v4
         with:
-          name: VICHI-v7-APK
+          name: VICHI-v8-APK
           path: app/build/outputs/apk/debug/app-debug.apk

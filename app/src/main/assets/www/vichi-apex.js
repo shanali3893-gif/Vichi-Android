@@ -12,6 +12,7 @@
   }
 
   let pendingAlarm = null, pendingBday = null;
+  setTimeout(() => { const tc = document.querySelector('.top-controls'); if (tc && !document.getElementById('btnV8Hub') && N.openV8Hub) { const b = document.createElement('button'); b.type = 'button'; b.className = 'hud-btn active'; b.id = 'btnV8Hub'; b.textContent = 'V8 HUB'; b.onclick = () => N.openV8Hub(); tc.appendChild(b); } }, 800);
   window.__onAgentTelemetry = (step, max, pkg, act, st) => {
     const shortPkg = String(pkg || '').split('.').pop() || 'screen';
     const txt = `AGENT [${step}/${max}] ${shortPkg} -> ${act}${st ? ': ' + st : ''}`;
@@ -177,6 +178,7 @@
     if (/^(?:run(?:ning)?|walk(?:ing)?)\s*(?:khatam|stop|band|end)/i.test(l)) { log('> ' + cmd, 'user'); N.stopStepSession && N.stopStepSession(); return; }
     if (/(?:kitne\s*km|km\s*chale|walk\s*summary|running\s*summary|step\s*summary)/i.test(l)) { log('> ' + cmd, 'user'); N.getStepSummary && N.getStepSummary(); return; }
     if (/^(?:night(?:ly)?\s*step|step\s*alert)\s*(on|off)/i.test(l)) { log('> ' + cmd, 'user'); const on = /on/i.test(l); N.setNightStepAlert && N.setNightStepAlert(21, 0, on); return log('Nightly 9:00 PM Offline Step Summary: ' + (on ? 'ON' : 'OFF'), 'vichi'); }
+    if (/^(?:v8\s*hub|compose\s*hub|hub\s*kholo|dashboard|open\s*hub)/i.test(l) && N.openV8Hub) { log('> ' + cmd, 'user'); N.openV8Hub(); return say('[warm] وی ایٹ نیٹیو ہب کھول دیا ہے۔', 'warm'); }
     if (/^(?:evals?|run\s*evals?|self\s*test)/i.test(l)) { log('> ' + cmd, 'user'); const er = JSON.parse(N.runTrajectoryEvals ? N.runTrajectoryEvals() : '{}'); log(`Trajectory Evals: ${er.passed}/${er.total}\n` + (er.results || []).map(x => `${x.passed ? 'PASS' : 'FAIL'} - ${x.name}: ${x.detail}`).join('\n'), 'vichi'); return say(`[warm] پانچ میں سے ${er.passed || 0} ایویل ٹیسٹ پاس ہو گئے ہیں۔`, 'warm'); }
     if (/(galtiyan|mistakes?|evolution\s*log|error\s*log)\s*(dikhao|batao|show|padho|parho)?/i.test(l)) {
       log('> ' + cmd, 'user');

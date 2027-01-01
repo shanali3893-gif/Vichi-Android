@@ -91,6 +91,7 @@
         <receiver android:name=".VichiCallReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
         </receiver>
+        <activity android:name=".VichiHubActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.Vichi" />
         <activity android:name=".AppLockActivity" android:exported="false" android:launchMode="singleTop" android:taskAffinity="com.vichi.assistant.applock" android:excludeFromRecents="true" android:screenOrientation="portrait" />
         <service android:name=".VichiNotifBrainService" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>

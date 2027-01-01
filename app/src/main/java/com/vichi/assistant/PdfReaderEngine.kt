@@ -15,6 +15,29 @@ import java.io.ByteArrayOutputStream
 
 class PdfReaderEngine(private val ctx: Context) {
 
+    fun renderBitmap(uri: Uri, pageIdx: Int = 0): Triple<String, Int, Bitmap>? {
+        var pfd: android.os.ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
+        var page: PdfRenderer.Page? = null
+        return try {
+            val name = try { ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } } catch (_: Exception) { null } ?: "document.pdf"
+            pfd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return null
+            renderer = PdfRenderer(pfd)
+            val total = renderer.pageCount
+            if (total <= 0) return null
+            page = renderer.openPage(pageIdx.coerceIn(0, total - 1))
+            val sc = if (page.width > 1080) 1080f / page.width else 1f
+            val bmp = Bitmap.createBitmap((page.width * sc).toInt().coerceAtLeast(1), (page.height * sc).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawColor(Color.WHITE)
+            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            Triple(name, total, bmp)
+        } catch (_: Exception) { null } finally {
+            try { page?.close() } catch (_: Exception) {}
+            try { renderer?.close() } catch (_: Exception) {}
+            try { pfd?.close() } catch (_: Exception) {}
+        }
+    }
+
     fun findPdfs(query: String, limit: Int): String {
         val q = query.trim().lowercase()
         val arr = JSONArray()

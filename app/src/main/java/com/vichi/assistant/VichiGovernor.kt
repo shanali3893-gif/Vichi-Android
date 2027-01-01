@@ -88,12 +88,14 @@ object VichiGovernor {
         val inter = bucket("INTERACTIVE")
         val gal = bucket("GALLERY")
         val hlp = bucket("AGENT_HELPER")
+        val pdf = bucket("PDF_SUMMARY")
         val bg = bucket("BACKGROUND")
         val key = lane.uppercase()
         return when (key) {
             "BACKGROUND" -> { if (inter.size >= 14 || bg.size >= 4) false else { bg.add(now); true } }
             "GALLERY" -> { if (gal.size >= 10 || inter.size >= 20) false else { gal.add(now); true } }
             "AGENT_HELPER" -> { if (hlp.size >= 10 || inter.size >= 18) false else { hlp.add(now); true } }
+            "PDF_SUMMARY" -> { if (pdf.size >= 6 || inter.size >= 20) false else { pdf.add(now); true } }
             else -> { if (inter.size >= 24) false else { inter.add(now); true } }
         }
     }
