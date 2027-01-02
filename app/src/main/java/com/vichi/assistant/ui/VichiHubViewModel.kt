@@ -37,6 +37,10 @@ class VichiHubViewModel(app: Application) : AndroidViewModel(app) {
     val pdfPage = MutableStateFlow(0)
     val pdfTotal = MutableStateFlow(0)
     val pdfBmp = MutableStateFlow<Bitmap?>(null)
+    val switchLog = MutableStateFlow("")
+    val mediaOut = MutableStateFlow("")
+    val kitsText = MutableStateFlow("No saved kits")
+    val criticOut = MutableStateFlow("")
     val pdfSummary = MutableStateFlow("")
     val pdfBusy = MutableStateFlow(false)
 
@@ -62,7 +66,36 @@ class VichiHubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearBanner() { banner.value = null }
-    fun refreshGov() { govJson.value = VichiGovernor.statusJson(getApplication()) }
+    fun refreshGov() {
+        govJson.value = VichiGovernor.statusJson(getApplication())
+        switchLog.value = com.vichi.assistant.VichiAiClient.getSwitchLog().ifBlank { "No model switches yet" }
+    }
+    fun clearSwitches() { com.vichi.assistant.VichiAiClient.clearSwitchLog(); refreshGov() }
+    fun buildMedia(med: String, idea: String, kitName: String) {
+        val kit = if (kitName.isNotBlank()) com.vichi.assistant.VichiConsistencyVault.getKit(getApplication(), kitName) else null
+        val j = JSONObject(com.vichi.assistant.VichiMediaStudio.buildPackageJson(med, idea, "9:16", "8s", kit))
+        val v = j.getJSONObject("variants"); val qa = j.getJSONObject("validator")
+        mediaOut.value = "[${j.getString("medium")} | ${j.getString("primaryModel")} -> ${j.getString("fallbackModel")} | QA ${qa.getInt("score")}/10]\nSAFE: ${v.getString("safe")}\nBOLD: ${v.getString("bold")}\nEXP: ${v.getString("experimental")}\nNEG: ${j.getString("negative")}"
+    }
+    fun checkMedia(med: String, prompt: String) {
+        val r = com.vichi.assistant.VichiMediaStudio.validatePrompt(med, prompt, "")
+        mediaOut.value = "[QA ${r.score}/10 | ${r.passedCount}/12 passed]\n" + (if (r.issues.isEmpty()) "ALL 12 CHECKS PASSED!" else r.issues.joinToString("\n"))
+    }
+    fun saveKit(name: String, locked: String) {
+        if (name.isBlank() || locked.isBlank()) return
+        com.vichi.assistant.VichiConsistencyVault.saveKit(getApplication(), name, JSONObject().put("lockedBlock", locked).toString())
+        refreshKits(); banner.value = "Kit saved: $name"
+    }
+    fun refreshKits() {
+        val arr = try { JSONArray(com.vichi.assistant.VichiConsistencyVault.listJson(getApplication())) } catch (_: Exception) { JSONArray() }
+        val lines = mutableListOf<String>()
+        for (i in 0 until arr.length()) { val o = arr.optJSONObject(i) ?: continue; lines.add("${o.optString("name")}: ${o.optString("lockedBlock")}") }
+        kitsText.value = if (lines.isEmpty()) "No saved kits" else lines.joinToString("\n")
+    }
+    fun runCritic6D(text: String, med: String) {
+        val j = JSONObject(com.vichi.assistant.VichiMasterOs.scoreCritic6D(text, med))
+        criticOut.value = "[${if (j.getBoolean("passedAll")) "PASS" else "REWRITE"}] ${j.getJSONObject("scores")}\n${j.getString("biggestImprovement")}"
+    }
 
     fun logCmd(cmd: String, owner: String, out: String) {
         viewModelScope.launch(Dispatchers.IO) { dao.insertLog(CommandLogEntity(commandText = cmd, owner = owner, outcome = out)) }

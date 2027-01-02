@@ -11,6 +11,8 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,6 +60,11 @@ fun ToolsTab(vm: VichiHubViewModel) {
     var evH by rememberSaveable { mutableStateOf("09") }
     var catT by rememberSaveable { mutableStateOf("") }
     var catU by rememberSaveable { mutableStateOf("") }
+    var mMed by rememberSaveable { mutableStateOf("IMAGE") }
+    var mIdea by rememberSaveable { mutableStateOf("") }
+    var kitName by rememberSaveable { mutableStateOf("") }
+    val mediaOut by vm.mediaOut.collectAsStateWithLifecycle()
+    val kitsTxt by vm.kitsText.collectAsStateWithLifecycle()
 
     LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -83,6 +90,26 @@ fun ToolsTab(vm: VichiHubViewModel) {
                     Button(onClick = { vm.startRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiEmerald)) { Text("Start Run") }
                     OutlinedButton(onClick = { vm.stopRun() }) { Text("Stop & KM") }
                 }
+            }
+        }
+        item {
+            ObsCard(border = VichiAmber.copy(alpha = 0.4f)) {
+                Text("Media Studio + 12-Item QA + Kit Vault", style = MaterialTheme.typography.titleSmall, color = VichiAmber)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("IMAGE", "VIDEO", "AUDIO", "VOICE", "EDIT").forEach { m ->
+                        FilterChip(selected = mMed == m, onClick = { mMed = m }, label = { Text(m, style = MaterialTheme.typography.labelSmall) })
+                    }
+                }
+                OutlinedTextField(mIdea, { mIdea = it }, label = { Text("Idea or prompt to validate") }, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+                OutlinedTextField(kitName, { kitName = it }, label = { Text("Consistency Kit name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { vm.buildMedia(mMed, mIdea, kitName) }, colors = ButtonDefaults.buttonColors(containerColor = VichiCyan)) { Text("3 Variants") }
+                    OutlinedButton(onClick = { vm.checkMedia(mMed, mIdea) }) { Text("QA 12") }
+                    OutlinedButton(onClick = { vm.saveKit(kitName.ifBlank { "hero" }, mIdea) }) { Text("Save Kit") }
+                    OutlinedButton(onClick = { vm.refreshKits() }) { Text("Kits") }
+                }
+                if (mediaOut.isNotBlank()) Text(mediaOut, style = MaterialTheme.typography.labelSmall, color = VichiCyan)
+                if (kitsTxt != "No saved kits") Text(kitsTxt, style = MaterialTheme.typography.labelSmall, color = VichiEmerald)
             }
         }
         item {
@@ -151,6 +178,8 @@ fun EvolveTab(vm: VichiHubViewModel) {
     val evoList by vm.evolution.collectAsStateWithLifecycle()
     val rulesList by vm.rules.collectAsStateWithLifecycle()
     val evalStr by vm.evalJson.collectAsStateWithLifecycle()
+    val critOut by vm.criticOut.collectAsStateWithLifecycle()
+    var critIn by rememberSaveable { mutableStateOf("") }
     val evalObj = remember(evalStr) { try { JSONObject(evalStr) } catch (_: Exception) { JSONObject() } }
     val evalArr = evalObj.optJSONArray("results")
 
@@ -176,6 +205,22 @@ fun EvolveTab(vm: VichiHubViewModel) {
                         Text("${if (ok) "PASS" else "FAIL"} · ${o.optString("name")} — ${o.optString("detail")}", style = MaterialTheme.typography.labelSmall, color = if (ok) VichiEmerald else VichiCrimson)
                     }
                 }
+            }
+        }
+        item {
+            ObsCard {
+                Text("6D Critic (>=8/10) & /handoff Export", style = MaterialTheme.typography.titleSmall, color = VichiCyan)
+                OutlinedTextField(critIn, { critIn = it }, label = { Text("Spec, prompt, or handoff goal") }, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.runCritic6D(critIn, "CODE") }) { Text("Critic 6D") }
+                    Button(onClick = {
+                        val h = com.vichi.assistant.VichiMasterOs.buildHandoff(critIn)
+                        Handler(Looper.getMainLooper()).post {
+                            safeGo(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "VICHI Handoff").putExtra(Intent.EXTRA_TEXT, h), "Share /handoff"))
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = VichiEmerald)) { Text("/handoff") }
+                }
+                if (critOut.isNotBlank()) Text(critOut, style = MaterialTheme.typography.labelSmall, color = VichiAmber)
             }
         }
         item { Text("Evolution Queue", style = MaterialTheme.typography.titleSmall) }

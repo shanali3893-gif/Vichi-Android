@@ -62,7 +62,7 @@ private fun VichiHubRoot(onBackToHud: () -> Unit, vm: VichiHubViewModel = viewMo
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text("V.I.C.H.I v8.0 HUB", color = VichiCyan) },
+                title = { Text("V.I.C.H.I v8.1 HUB", color = VichiCyan) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = VichiSurface),
                 actions = {
                     TextButton(onClick = onBackToHud) { Text("HUD / HOLO", color = VichiEmerald) }

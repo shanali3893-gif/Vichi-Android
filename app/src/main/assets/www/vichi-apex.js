@@ -162,6 +162,42 @@
       log(list.length ? list.map((x, i) => `${i + 1}. ${x.txt}`).join('\n') : 'Catalog khali hai ("catalog add <naam/link>" bolein).', 'vichi');
       return say('[warm] کیٹلاگ اسکرین پر دکھا دیا ہے۔', 'warm');
     }
+    if (/(model\s*switch|switch\s*log|routing\s*log)/i.test(l)) {
+      log('> ' + cmd, 'user');
+      const nl = N.getModelSwitchLog ? N.getModelSwitchLog() : '';
+      const wl = window.VichiAI && VichiAI.switchLog ? VichiAI.switchLog() : '';
+      log('Native Switches:\n' + (nl || 'None') + '\nWeb Switches:\n' + (wl || 'None'), 'vichi');
+      return say('[warm] ماڈل سوئچ لاگ اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
+    if (/^(?:\/handoff\b|handoff\s*prompt)/i.test(l) && N.buildHandoffPrompt) {
+      log('> ' + cmd, 'user');
+      const goal = cmd.replace(/^(?:\/handoff|handoff\s*prompt(?:\s*banao)?)\s*/i, '').trim() || 'Next V.I.C.H.I upgrade';
+      const out = N.buildHandoffPrompt(goal, 'Android Kotlin 2.1.10 / Compose BOM 2025.02 / Room 2.6.1 / compileSdk 35');
+      try { navigator.clipboard?.writeText(out); } catch {}
+      log(out, 'vichi');
+      return say('[warm] سیلف کنٹینڈ ہینڈ آف پرامپٹ تیار کر کے کلپ بورڈ میں کاپی کر دیا ہے۔', 'warm');
+    }
+    if (/^(?:\/feature\b|feature\s*contract)/i.test(l) && N.buildFeatureContract) {
+      log('> ' + cmd, 'user');
+      const shipped = !/\b(roadmap|planned|unbuilt|upcoming)\b/i.test(l);
+      const name = cmd.replace(/^(?:\/feature|feature\s*contract)\s*/i, '').replace(/\b(roadmap|planned|unbuilt|upcoming|shipped)\b/gi, '').trim() || 'Feature';
+      log(N.buildFeatureContract(name, shipped), 'vichi');
+      return say('[warm] کراس لنکنگ کانٹریکٹ اسکرین پر دکھا دیا ہے۔', 'warm');
+    }
+    if (/^(?:\/critic\b|score\s*karo|critic\s*score)/i.test(l) && N.scoreCritic6D) {
+      log('> ' + cmd, 'user');
+      const med = /\b(image|photo)\b/i.test(l) ? 'IMAGE' : (/\b(video|reel)\b/i.test(l) ? 'VIDEO' : 'CODE');
+      const body = cmd.replace(/^(?:\/critic|score\s*karo|critic\s*score)\s*/i, '').trim();
+      const cr = JSON.parse(N.scoreCritic6D(body, med));
+      const sc = Object.entries(cr.scores || {}).map(([k, v]) => `${k}:${v}`).join(' | ');
+      log(`[CRITIC ${cr.passedAll ? 'PASS' : 'REWRITE'}] ${sc}\n${cr.biggestImprovement}\n${(cr.rewriteHints || []).join('\n')}`, cr.passedAll ? 'vichi' : 'warn');
+      return say(cr.passedAll ? '[cheerful] کریٹک اسکور تمام شعبوں میں آٹھ یا زیادہ ہے۔' : '[calm] کچھ شعبوں کو بہتر کرنے کی ضرورت ہے، تفصیل اسکرین پر ہے۔', 'calm');
+    }
+    if (/^master\s*os\b/i.test(l) && N.masterOsRoute) {
+      log('> ' + cmd, 'user');
+      log('Master OS Route: ' + N.masterOsRoute(cmd.replace(/^master\s*os\s*/i, '')), 'vichi');
+      return say('[warm] ماسٹر او ایس روٹ اسکرین پر ہے۔', 'warm');
+    }
     if (/(governance|quota|budget)\s*(status|check|dikhao|prune)/i.test(l)) {
       log('> ' + cmd, 'user');
       if (/prune/i.test(l) && N.govPrune) { const pr = JSON.parse(N.govPrune()); log('Pruned stale records: ' + pr.pruned, 'vichi'); }

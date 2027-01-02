@@ -13,8 +13,8 @@ android {
         applicationId = "com.vichi.assistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "8.0"
+        versionCode = 11
+        versionName = "8.1"
     }
 
     buildTypes {

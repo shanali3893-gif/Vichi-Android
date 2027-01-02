@@ -125,7 +125,7 @@ object SelfResearchEngine {
 
             val rawInfo = "Wiki: ${wiki.take(1200)}\nReddit: ${reddit.take(1200)}\nWeb: $ddg"
             val prompt = "Extract practical steps/facts in crisp Roman Urdu + 1 short Urdu summary for: '$topic'\n$rawInfo"
-            val ans = VichiAiClient.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, true, "BACKGROUND")
+            val ans = VichiAiClient.callAi(prompt, cfg.optString("geminiKey"), cfg.optString("geminiModel", "gemini-3.5-flash-lite"), cfg.optString("claudeKey"), cfg.optString("claudeModel", "claude-sonnet-5-5"), false, true, "BACKGROUND", "RESEARCH")
                 ?: ddg.take(400).ifBlank { "Online research result nahi mila." }
 
             var finalAns = ans

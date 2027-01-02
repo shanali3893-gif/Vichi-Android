@@ -50,7 +50,7 @@ class VichiBridge(private val activity: MainActivity) {
         })
     }
 
-    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "7.0").toString()
+    @JavascriptInterface fun ping(): String = JSONObject().put("ok", true).put("native", true).put("version", "8.1").toString()
 
     @JavascriptInterface fun torch(state: String): String {
         return try {
@@ -446,6 +446,20 @@ class VichiBridge(private val activity: MainActivity) {
         return reminders.scheduleReminder("d_${System.currentTimeMillis()}", "Daily Reminder", title, cal.timeInMillis, "DAILY_CUSTOM")
     }
     @JavascriptInterface fun runTrajectoryEvals(): String = TrajectoryEvalEngine.runAllJson()
+    @JavascriptInterface fun getModelSwitchLog(): String = VichiAiClient.getSwitchLog()
+    @JavascriptInterface fun clearModelSwitchLog() { VichiAiClient.clearSwitchLog() }
+    @JavascriptInterface fun masterOsRoute(raw: String): String = VichiMasterOs.routeJson(raw)
+    @JavascriptInterface fun buildHandoffPrompt(goal: String, stack: String): String = VichiMasterOs.buildHandoff(goal, stack)
+    @JavascriptInterface fun buildFeatureContract(feature: String, shipped: Boolean): String = VichiMasterOs.buildFeatureContract(feature, shipped)
+    @JavascriptInterface fun scoreCritic6D(text: String, medium: String): String = VichiMasterOs.scoreCritic6D(text, medium)
+    @JavascriptInterface fun saveConsistencyKit(name: String, jsonStr: String): Boolean = VichiConsistencyVault.saveKit(activity, name, jsonStr)
+    @JavascriptInterface fun listConsistencyKits(): String = VichiConsistencyVault.listJson(activity)
+    @JavascriptInterface fun deleteConsistencyKit(name: String): Boolean = VichiConsistencyVault.deleteKit(activity, name)
+    @JavascriptInterface fun buildMediaPackage(medium: String, idea: String, ratio: String, duration: String, kitName: String): String = VichiMediaStudio.buildPackageJson(medium, idea, ratio, duration, if (kitName.isNotBlank()) VichiConsistencyVault.getKit(activity, kitName) else null)
+    @JavascriptInterface fun validateMediaPrompt(medium: String, prompt: String, model: String): String {
+        val r = VichiMediaStudio.validatePrompt(medium, prompt, model)
+        return JSONObject().put("ok", r.ok).put("score", r.score).put("passed", r.passedCount).put("issues", org.json.JSONArray(r.issues)).put("autoFixed", r.autoFixed).toString()
+    }
     @JavascriptInterface fun openV8Hub() { activity.startActivity(Intent(activity, VichiHubActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     @JavascriptInterface fun getClipboardText(): String = try { val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun recordMistake(goal: String, reason: String): Boolean { SelfResearchEngine.recordMistake(activity, goal, reason); return true }

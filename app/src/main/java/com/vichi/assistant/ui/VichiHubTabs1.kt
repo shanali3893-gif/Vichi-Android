@@ -2,6 +2,8 @@ package com.vichi.assistant.ui
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,6 +84,7 @@ fun CommandTab(vm: VichiHubViewModel) {
 fun GovernTab(vm: VichiHubViewModel) {
     val govStr by vm.govJson.collectAsStateWithLifecycle()
     val evList by vm.evidence.collectAsStateWithLifecycle()
+    val swLog by vm.switchLog.collectAsStateWithLifecycle()
     val gObj = remember(govStr) { try { JSONObject(govStr) } catch (_: Exception) { JSONObject() } }
     var pkg by rememberSaveable { mutableStateOf("com.jazz.jazzworld") }
     var node by rememberSaveable { mutableStateOf("Claim it Now!") }
@@ -97,6 +100,15 @@ fun GovernTab(vm: VichiHubViewModel) {
                     OutlinedButton(onClick = { vm.testMutexDemo() }) { Text("Test Mutex") }
                     OutlinedButton(onClick = { vm.refreshGov() }) { Text("Refresh") }
                 }
+            }
+        }
+        item {
+            ObsCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Live [MODEL_SWITCH] Log", style = MaterialTheme.typography.titleSmall, color = VichiAmber)
+                    TextButton(onClick = { vm.clearSwitches() }) { Text("Clear") }
+                }
+                Text(swLog.ifBlank { "No model switches yet" }, style = MaterialTheme.typography.labelSmall)
             }
         }
         item {
@@ -125,6 +137,8 @@ fun GovernTab(vm: VichiHubViewModel) {
 @Composable
 fun BrainTab() {
     var q by rememberSaveable { mutableStateOf("") }
+    var modeTag by rememberSaveable { mutableStateOf("/beast") }
+    val osPlan = remember(modeTag, q) { com.vichi.assistant.VichiMasterOs.detectModes("$modeTag $q") }
     val (routed, saved) = remember(q) { SpecialistRegistry96.route(q) }
     val filtered = remember(q) {
         val fl = q.trim().lowercase()
@@ -133,6 +147,17 @@ fun BrainTab() {
     var detail by remember { mutableStateOf<SpecCard?>(null) }
 
     LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            ObsCard(border = VichiAmber.copy(alpha = 0.35f)) {
+                Text("Master OS Modes (12 Slash Engines)", style = MaterialTheme.typography.titleSmall, color = VichiAmber)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.vichi.assistant.VichiMasterOs.OsMode.entries.forEach { m ->
+                        FilterChip(selected = modeTag == m.tag, onClick = { modeTag = m.tag }, label = { Text(m.tag, style = MaterialTheme.typography.labelSmall) })
+                    }
+                }
+                Text("Pool (${osPlan.taskType}): ${com.vichi.assistant.VichiMasterOs.modelPoolFor(osPlan.taskType).take(3).joinToString(" -> ")}", style = MaterialTheme.typography.labelSmall, color = VichiEmerald)
+            }
+        }
         item {
             ObsCard(border = VichiCyan.copy(alpha = 0.4f)) {
                 Text("Master Brain v2 — 96 Exact PDF Roles", style = MaterialTheme.typography.titleMedium, color = VichiCyan)

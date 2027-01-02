@@ -58,7 +58,18 @@
   // Unified Multi-Model AI Gateway with Quota/429/503 Cooldown Auto-Rotation
   const aiCooldown = new Map();
   const GEMINI_POOL = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash-lite'];
-  const IMAGE_POOL = ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-nano-banana-3', 'gemini-2.5-flash-image'];
+  const IMAGE_POOL = ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
+  const CODING_POOL = ['gemini-4-carbon', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  const RESEARCH_POOL = ['gemini-helium', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+  const TTS_POOL = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
+  const TRANSCRIBE_POOL = ['gemini-transcribe-1'];
+  window.__vichiModelSwitches = window.__vichiModelSwitches || [];
+  function logSwitch(from, to, reason) {
+    if (!from || !to || from === to) return;
+    const d = new Date(), ts = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+    window.__vichiModelSwitches.push(`[MODEL_SWITCH] from=${from} to=${to} reason=${reason} time=${ts}`);
+    if (window.__vichiModelSwitches.length > 30) window.__vichiModelSwitches.shift();
+  }
   const CLAUDE_POOL = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
 
   window.__onVichiState = (st, det) => {
@@ -88,7 +99,8 @@
       const ready = all.filter(m => (aiCooldown.get(m) || 0) <= now);
       const list = (ready.length ? ready : all.slice(0, 2)).slice(0, opts.maxTries || 5);
       let lastErr = 'Gemini unavailable';
-      for (const gm of list) {
+      for (let li = 0; li < list.length; li++) {
+        const gm = list[li];
         let bodyObj = payload;
         for (let pass = 0; pass < 2; pass++) {
           const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), opts.timeoutMs || 15000);
@@ -100,8 +112,8 @@
             if (r.ok) return { ok: true, model: gm, data: await r.json() };
             lastErr = `HTTP ${r.status}`;
             if (r.status === 400 && bodyObj.tools && pass === 0) { bodyObj = Object.assign({}, bodyObj); delete bodyObj.tools; continue; }
-            if (r.status === 429 || r.status === 503) aiCooldown.set(gm, Date.now() + 60000);
-            else if (r.status === 404) aiCooldown.set(gm, Date.now() + 3600000);
+            if (r.status === 429 || r.status === 503) { aiCooldown.set(gm, Date.now() + 60000); if (li + 1 < list.length) logSwitch(gm, list[li + 1], 'HTTP_' + r.status); }
+            else if (r.status === 404) { aiCooldown.set(gm, Date.now() + 3600000); if (li + 1 < list.length) logSwitch(gm, list[li + 1], 'HTTP_404'); }
             else if (r.status === 401 || r.status === 403) return { ok: false, status: r.status, error: 'Invalid Gemini Key' };
             break;
           } catch (e) { clearTimeout(tid); lastErr = e.message; break; }
@@ -132,6 +144,8 @@
       }
       return { ok: false };
     },
+    switchLog() { return (window.__vichiModelSwitches || []).join('\n'); },
+    poolFor(taskType) { const t = String(taskType || '').toUpperCase(); return t === 'CODING' ? CODING_POOL : (t === 'RESEARCH' ? RESEARCH_POOL : (t === 'IMAGE' ? IMAGE_POOL : (t === 'TTS' ? TTS_POOL : (t === 'TRANSCRIBE' ? TRANSCRIBE_POOL : GEMINI_POOL)))); },
     async askText(prompt, opts = {}) {
       const payload = { contents: [{ parts: [{ text: prompt }] }] };
       if (opts.jsonMode) payload.generationConfig = { responseMimeType: 'application/json' };
@@ -157,11 +171,15 @@
   window.askBrain = async function (userText) {
     const cleanU = cleanUserPrompt(userText);
     observeTask(cleanU);
+    let osPlan = null;
+    try { if (window.VichiNative && VichiNative.masterOsRoute) osPlan = JSON.parse(VichiNative.masterOsRoute(cleanU)); } catch {}
+    const osKernel = (osPlan && osPlan.depth === 'MASTER' && osPlan.kernel) ? '\n' + osPlan.kernel : '';
+    const osPool = (osPlan && Array.isArray(osPlan.pool) && osPlan.pool.length) ? osPlan.pool : undefined;
     const cfg = getCfg(), pro = getPro(), mem2 = loadMem2(), obs = loadObs();
     const sys = `You are V.I.C.H.I (Skill v${obs.ver}), a peaceful, empathetic Pakistani Urdu AI running NATIVELY on the user's Android phone with FULL user-granted Android permissions (Gallery/Media, All Files, Camera, Accessibility, Apps, Calls, Reminders). NEVER say you cannot access gallery/files/phone for privacy. STRICT HONESTY: You are chat brain only; NEVER falsely claim you set a reminder, sent a message, opened an app, or executed a phone action when you didn't.
 User: ${cfg.userName || 'Dost'}. ${pro.aboutMe ? 'About: ' + pro.aboutMe : ''}
 Remembered Facts: ${mem2.facts.slice(-8).join(' | ') || 'None'}
-Return ONLY valid JSON: {"display":"Roman Urdu reply","speech_ur":"Pure Urdu script with [warm|calm|empathetic|curious|cheerful|soft] tags","emotion":"calm","suggested_protocol":"standby|stealth|overdrive"}`;
+Return ONLY valid JSON: {"display":"Roman Urdu reply","speech_ur":"Pure Urdu script with [warm|calm|empathetic|curious|cheerful|soft] tags","emotion":"calm","suggested_protocol":"standby|stealth|overdrive"}${osKernel}`;
 
     if (cfg.mode !== 'offline' && navigator.onLine) {
       const cl = await window.VichiAI.claude(sys, userText, { maxTokens: 550 });
@@ -176,7 +194,7 @@ Return ONLY valid JSON: {"display":"Roman Urdu reply","speech_ur":"Pure Urdu scr
         system_instruction: { parts: [{ text: sys }] },
         contents: [...headroomCompress(JSON.parse(localStorage.getItem('vichi_memory_v1') || '{}').history), { role: 'user', parts: [{ text: userText }] }],
         generationConfig: { responseMimeType: 'application/json' }
-      });
+      }, { pool: osPool });
       if (gm.ok) {
         try {
           const raw = (gm.data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
