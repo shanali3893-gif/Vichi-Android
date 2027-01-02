@@ -27,6 +27,7 @@ fun CommandTab(vm: VichiHubViewModel) {
     val govStr by vm.govJson.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
     val stepTxt by vm.stepText.collectAsStateWithLifecycle()
+    val runOn by vm.runActive.collectAsStateWithLifecycle()
     var cmd by rememberSaveable { mutableStateOf("") }
     val gObj = remember(govStr) { try { JSONObject(govStr) } catch (_: Exception) { JSONObject() } }
 
@@ -62,8 +63,7 @@ fun CommandTab(vm: VichiHubViewModel) {
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = VichiCyan)) { Text("Run on HUD") }
                     OutlinedButton(onClick = { vm.testSteps() }) { Text("Steps") }
-                    OutlinedButton(onClick = { vm.startRun() }) { Text("Run ON") }
-                    OutlinedButton(onClick = { vm.stopRun() }) { Text("Stop") }
+                    if (!runOn) Button(onClick = { vm.startRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiEmerald)) { Text("Start") } else Button(onClick = { vm.stopRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiCrimson)) { Text("Stop") }
                 }
                 Text(stepTxt, style = MaterialTheme.typography.labelSmall, color = VichiEmerald)
             }

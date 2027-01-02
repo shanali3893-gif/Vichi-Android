@@ -34,7 +34,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val notif = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("[$cat] $title")
+            .setContentTitle(if (title.equals(cat, true)) "V.I.C.H.I · $cat" else "[$cat] $title")
             .setContentText(msg)
             .setStyle(NotificationCompat.BigTextStyle().bigText(msg))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -59,7 +59,20 @@ class ReminderReceiver : BroadcastReceiver() {
                 } finally { pr.finish() }
             }
         }
-        if (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG") {
+        val isAutoTask = (cat == "DAILY_SIMOSA" || cat == "DAILY_ZONG" || Regex("(whatsapp|msg|message|simosa|zong|mb\\s*claim|youtube)", RegexOption.IGNORE_CASE).containsMatchIn(msg))
+        if (isAutoTask) {
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            val br = VichiBridge.activeBridge
+            val goal = if (cat == "DAILY_ZONG") "My Zong daily free MB claim karo" else if (cat == "DAILY_SIMOSA") "Simosa app mein aaj ke free MB aur daily streak claim karo" else msg
+            br?.lastReminderTask = goal
+            if (!km.isKeyguardLocked && VichiAccessibilityService.instance != null && br != null && !VichiGovernor.isBusyByOther("a11y_agent")) {
+                br.startAgent(goal, "")
+                val autoN = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle("V.I.C.H.I Auto-Task Started").setContentText("Reminder khud chala raha hoon: $goal").setAutoCancel(true).build()
+                nm.notify(id.hashCode() + 1, autoN)
+            }
+        }
+        if (false) {
             val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
             val br = VichiBridge.activeBridge
             val goal = if (cat == "DAILY_ZONG") "My Zong daily free MB claim karo" else "Simosa app mein aaj ke free MB aur daily streak claim karo"

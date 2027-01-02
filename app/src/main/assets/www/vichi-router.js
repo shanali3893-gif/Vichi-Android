@@ -58,7 +58,10 @@
     var self = async function (raw) {
       var clean = normCmd(raw);
       var ck = clean.toLowerCase(), nowTs = Date.now();
-      if (/^(?:now|ab|retry|dobara(?:\s*karo)?|phir\s*se|ab\s*phir\s*se(?:\s*yehi\s*karo)?|wahi\s*karo)$/i.test(clean) && window.__vichiLastCmd) {
+      if (/^(?:now|ab|toh\s*karo(?:\s*msg)?|karo\s*msg|ab\s*karo|haan\s*karo|retry|dobara(?:\s*karo)?|phir\s*se|ab\s*phir\s*se(?:\s*yehi\s*karo)?|wahi\s*karo)$/i.test(clean)) {
+        var rt = (window.VichiNative && VichiNative.getLastReminderTask) ? VichiNative.getLastReminderTask() : "";
+        if (rt || window.__vichiLastCmd) { clean = rt || window.__vichiLastCmd; window.__vichiLastCmd = clean; }
+      } else if (false) {
         clean = window.__vichiLastCmd;
         try { window.logTerminal && window.logTerminal('Retrying last: ' + clean, 'warn'); } catch (e) {}
       } else if (/(whatsapp|instagram|simosa|zong|youtube|cloudstream|gallery|reminder|alarm|pdf|status|msg|message|claim|open|kholo)/i.test(clean)) {

@@ -50,6 +50,7 @@ fun ToolsTab(vm: VichiHubViewModel) {
     val pdfPage by vm.pdfPage.collectAsStateWithLifecycle()
     val pdfTotal by vm.pdfTotal.collectAsStateWithLifecycle()
     val stepTxt by vm.stepText.collectAsStateWithLifecycle()
+    val runOn by vm.runActive.collectAsStateWithLifecycle()
     val proList by vm.proactive.collectAsStateWithLifecycle()
     val catList by vm.catalog.collectAsStateWithLifecycle()
 
@@ -87,8 +88,7 @@ fun ToolsTab(vm: VichiHubViewModel) {
                 Text(stepTxt, style = MaterialTheme.typography.labelSmall, color = VichiEmerald)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { vm.testSteps() }) { Text("Check Today") }
-                    Button(onClick = { vm.startRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiEmerald)) { Text("Start Run") }
-                    OutlinedButton(onClick = { vm.stopRun() }) { Text("Stop & KM") }
+                    if (!runOn) Button(onClick = { vm.startRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiEmerald)) { Text("Start Walk/Run") } else Button(onClick = { vm.stopRun() }, colors = ButtonDefaults.buttonColors(containerColor = VichiCrimson)) { Text("Stop & Save KM") }
                 }
             }
         }

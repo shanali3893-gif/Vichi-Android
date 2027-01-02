@@ -68,7 +68,7 @@ object StepTrackerEngine {
             p.edit().putBoolean("sess_on", false).apply()
             syncDaily(ctx, raw)
             onDone(JSONObject().put("ok", true).put("mode", if (isRun) "running" else "walk")
-                .put("steps", steps).put("km", String.format(Locale.US, "%.2f", km))
+                .put("steps", steps).put("km", String.format(Locale.US, "%.2f", km)).put("runKm", String.format(Locale.US, "%.2f", runKm))
                 .put("mins", String.format(Locale.US, "%.1f", mins)).put("kcal", kcal).toString())
         }
     }
@@ -78,7 +78,7 @@ object StepTrackerEngine {
             val daily = syncDaily(ctx, raw)
             val p = prefs(ctx); val sessOn = p.getBoolean("sess_on", false)
             val sessSteps = if (sessOn && raw >= p.getInt("sess_start", raw)) raw - p.getInt("sess_start", raw) else 0
-            val km = daily * 0.000762
+            val walkKm = daily * 0.00076; val runKm = daily * 0.00100; val km = walkKm
             onDone(JSONObject().put("ok", raw >= 0).put("steps", daily).put("km", String.format(Locale.US, "%.2f", km))
                 .put("sessionActive", sessOn).put("sessionSteps", sessSteps).put("sessionKm", String.format(Locale.US, "%.2f", sessSteps * 0.00095)).toString())
         }

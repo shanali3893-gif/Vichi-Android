@@ -26,7 +26,7 @@ Instagram Playbook:
             s.contains("apps.docs") -> "Drive/Docs: Search Docs/Drive at top, bottom tabs Home/Starred/Shared/Files, + FAB creates Docs/Slides/Sheets/Folder."
             s.contains("vending") -> "Play Store: Bottom tabs Games/Apps/Search/You. Search apps & games at top. Confirm before Install."
             s.contains("chatgpt") -> "ChatGPT: Ask ChatGPT box at bottom, + attaches Camera/Photos/Files/Think harder."
-            s.contains("jazzworld") || s.contains("simosa") -> "Simosa (com.jazz.jazzworld): NEVER press Home/Launcher or search tamasha! On Home/Daily Rewards tap Claim it Now!, Day 1/2/3 card, 25 MB, Claim, or Collect. If already claimed, report honest status."
+            s.contains("jazzworld") || s.contains("simosa") -> "Simosa (com.jazz.jazzworld): 1) Tap Claim it Now / active MB tile -> tap CLAIM NOW -> tap CLOSE. 2) Tap Daily Check-In tab -> tap DAY XX CHECK-IN circle. 3) Press Home to close app."
             s.contains("zong") -> "My Zong: Home shows MBs & Step Counter, Bundles/Streak for daily Free MB claim."
             s.contains("camera") -> "Camera: Modes Panorama/Portrait/Pro/Photo/Video/Slow motion/More(Night pro,QR,Time lapse). Gear top-right."
             s.contains("youtube") -> """

@@ -38,7 +38,7 @@ object VichiMediaStudio {
         if (Regex("""\b(and\s+then|after\s+that|meanwhile|suddenly)\b""").findAll(l).count() >= 2)
             issues.add("#1 Split multi-beat prompt into separate shots/generations.")
         // 2. Negation-only trap
-        val hasNeg = Regex("""\b(no\s+blur|no\s+text|don't|do\s+not|without\s+\w+|avoid\s+\w+)\b""").containsMatchIn(l)
+        val hasNeg = Regex("""\b(no\s+blur|no\s+text|no\s+watermark|no\s+grain|don't|do\s+not|without\s+\w+|avoid\s+\w+)\b""").containsMatchIn(l)
         val hasPos = Regex("""\b(sharp|crisp|clean|natural|detailed|focused|balanced)\b""").containsMatchIn(l)
         if (hasNeg && !hasPos) issues.add("#2 Negation-only wording found: add positive framing + move bans to Negative field.")
         // 3. Vague style

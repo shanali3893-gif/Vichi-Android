@@ -51,14 +51,31 @@ object OmniAppAgent {
             waitPkg(if (isSim) "jazzworld" else "zong", a11y, 5000L); if (!runner.active()) return true
             if (l.contains("step")) { a11y.clickByText("Step Counter"); return true }
             if (l.contains("streak") || l.contains("claim") || l.contains("mb")) {
-                val hit = a11y.clickByText("Claim it Now") || a11y.clickByText("Daily Reward") || a11y.clickByText("25 MB") || a11y.clickByText("Free MBs") || a11y.clickByText("Streak") || a11y.clickByText("Check-in") || a11y.clickByText("Claim") || a11y.clickByText("Get Rs")
-                Thread.sleep(1500)
-                val claimed = a11y.clickByText("Claim") || a11y.clickByText("Collect")
+                var claimedAny = false
+                if (a11y.clickByText("Daily Rewards") || a11y.clickByText("Claim it Now") || a11y.clickByText("Free MBs")) {
+                    Thread.sleep(1300)
+                    a11y.clickByText("Claim it Now") || a11y.clickByText("50 MB") || a11y.clickByText("100 MB") || a11y.clickByText("25 MB") || a11y.clickByText("120 MB")
+                    Thread.sleep(1200)
+                    if (a11y.clickByText("CLAIM NOW") || a11y.clickByText("Claim Now") || a11y.clickByText("Collect")) { claimedAny = true; Thread.sleep(1100); a11y.clickByText("CLOSE") || a11y.clickByText("Close") }
+                }
+                if (isSim) {
+                    Thread.sleep(700)
+                    if (a11y.clickByText("Daily Check-In") || a11y.clickByText("Check-In")) {
+                        Thread.sleep(1200)
+                        val dm = a11y.resources.displayMetrics
+                        if (a11y.clickByText("CHECK-IN") || a11y.clickByText("Check-In") || a11y.clickAt(dm.widthPixels * 0.50f, dm.heightPixels * 0.44f)) { claimedAny = true; Thread.sleep(1100) }
+                    }
+                    if (claimedAny) {
+                        a11y.runGlobal("home")
+                        bridge.speakFromBg("سموسا کے فری ایم بی کلیم اور ڈیلی چیک ان مکمل کر کے ایپ بند کر دی ہے۔")
+                        return true
+                    }
+                }
                 if (VichiNotifBrainService.lastOtp.isNotBlank() && VichiNotifBrainService.lastOtpSource.contains("simosa", true)) {
                     a11y.typeText(VichiNotifBrainService.lastOtp, "", false)
                 }
-                if (!hit && !claimed) return false
-                bridge.speakFromBg("$appName میں کلیم اسکرین کھول دی ہے۔")
+                if (!claimedAny) return false
+                bridge.speakFromBg("$appName کلیم مکمل ہو گیا۔")
             }
             return true
         }

@@ -32,6 +32,7 @@ class VichiHubViewModel(app: Application) : AndroidViewModel(app) {
     val govJson = MutableStateFlow("{}")
     val evalJson = MutableStateFlow("{}")
     val stepText = MutableStateFlow("Tap Check Steps (100% Offline)")
+    val runActive = MutableStateFlow(false)
     val pdfUri = MutableStateFlow<Uri?>(null)
     val pdfName = MutableStateFlow("")
     val pdfPage = MutableStateFlow(0)
@@ -175,14 +176,14 @@ class VichiHubViewModel(app: Application) : AndroidViewModel(app) {
     fun testSteps() {
         StepTrackerEngine.getSummary(getApplication()) { js ->
             val o = try { JSONObject(js) } catch (_: Exception) { JSONObject() }
-            stepText.value = "Today: ${o.optInt("steps", 0)} steps (~${o.optString("km", "0.00")} km)"
+            runActive.value = o.optBoolean("sessionActive", false); stepText.value = "Today: ${o.optInt("steps", 0)} steps (Walk ${o.optString("km", "0.00")} / Run ${o.optString("runKm", "0.00")} km)"
         }
     }
-    fun startRun() { StepTrackerEngine.startSession(getApplication(), "run") { banner.value = "Offline running tracking ON!" } }
+    fun startRun() { StepTrackerEngine.startSession(getApplication(), "run") { runActive.value = true; stepText.value = "Session ACTIVE (100% Offline) — tap Stop when done"; banner.value = "Offline Walk/Run started!" } }
     fun stopRun() {
         StepTrackerEngine.stopSession(getApplication()) { js ->
             val o = try { JSONObject(js) } catch (_: Exception) { JSONObject() }
-            stepText.value = "Run: ${o.optInt("steps", 0)} steps | ${o.optString("km", "0.00")} km | ${o.optString("mins", "0")}m"
+            runActive.value = false; stepText.value = "${o.optInt("steps", 0)} steps | ${o.optString("km", "0.00")} km (${o.optString("mode")}) | ${o.optString("mins", "0")}m"
             banner.value = stepText.value
         }
     }

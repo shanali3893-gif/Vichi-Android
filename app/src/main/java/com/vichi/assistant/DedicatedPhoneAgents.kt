@@ -60,12 +60,12 @@ object DedicatedPhoneAgents {
     private fun parseWhatsApp(goal: String): Pair<String, String>? {
         var s = goal.trim()
         s = s.replace(Regex("(?i)^.*?(whatsapp|واٹس ایپ)\\s*"), "")
-        s = s.replace(Regex("(?i)^(open|launch|kholo|khol|krke|karke|kar\\s*ke|par|pe|mein|me|aur|\\s)+"), "")
+        s = s.replace(Regex("(?i)^(?:ab|hai|phone|open|launch|kholo|khol|krke|karke|kar\\s*ke|par|pe|mein|me|aur|\\s)+"), "")
         val msgSplit = Regex("(?i)\\b(?:msg|message)\\s*(?:bhejo|send\\s*k[ae]?ro|k[ae]?ro|likho|likh\\s*do|bhej\\s*do)?\\s*(?:ke|ki|:)?\\s*").split(s, 2)
         if (msgSplit.size == 2) {
             val left = msgSplit[0].trim(); val afterMsg = msgSplit[1].trim()
             val contact = left.split(Regex("(?i)\\s+(?:ki\\s+chat|ko|ka|par|pe|se)\\b"), 2)[0]
-                .replace(Regex("(?i)\\b(khol|kholo|open|use|usay|unko|krke|karke)\\b"), "").trim()
+                .replace(Regex("(?i)\\b(ab|hai|phone|khol|kholo|open|use|usay|unko|krke|karke|kar|ki|ko)\\b"), " ").replace(Regex("\\s+"), " ").trim()
             val msgRaw = if (afterMsg.isNotBlank()) afterMsg else left.split(Regex("(?i)\\s+ko\\s+"), 2).getOrNull(1)?.trim() ?: ""
             val msg = msgRaw.trim('"', '\'', '\u201C', '\u201D', ' ')
             if (contact.isNotBlank() && msg.isNotBlank()) return contact to msg
@@ -78,8 +78,10 @@ object DedicatedPhoneAgents {
         val (contact, msg) = parsed
         bridge.logFromBg("WhatsApp Agent: '$contact' dhoondh raha hoon...", "warn")
         bridge.openApp("com.whatsapp", "WhatsApp")
+        VichiAgentHelper.waitIfAppLocked(a11y, bridge)
         waitForApp("whatsapp", a11y, 5500L)
         if (!runner.active()) return true
+        if (!a11y.dumpScreenTree().contains("com.whatsapp", true)) { bridge.logFromBg("WhatsApp lock/background mein hai — typing rok di.", "warn"); return false }
 
         var opened = a11y.clickByText(contact)
         if (!opened) {
@@ -101,6 +103,7 @@ object DedicatedPhoneAgents {
         Thread.sleep(1400)
         if (!runner.active()) return true
 
+        if (!a11y.dumpScreenTree().contains("com.whatsapp", true)) { bridge.logFromBg("WhatsApp foreground nahi raha — typing cancelled.", "warn"); return false }
         if (!a11y.typeText(msg, "Message")) {
             bridge.logFromBg("Chat box nahi mila - AI Playbook fallback chal raha hai...", "warn")
             return false
